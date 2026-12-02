@@ -1,0 +1,346 @@
+# 实机验证记录
+
+每条结论都标了证据来源。环境：CS2 1.42.0.1 / CounterStrikeSharp 1.0.381 / Windows，
+`de_dust2` + 工坊 addon `customgamemode` + `-disable_workshop_command_filtering`。
+
+## 1. tick 调度
+
+**`Instance.SetThink` 是可用的**，之前的"不触发"是拼错 API 导致的。
+
+```js
+Instance.SetThink(think);
+Instance.SetNextThink(Instance.GetGameTime() + 0.25);   // 不是 GetTime()
+```
+
+`Instance.GetTime()` 不存在。拼错时 `SetThink(cb)` 本身不报错，只在"排下一次"时抛
+`TypeError: Instance.GetTime is not a function`，表现就是回调永不触发。
+
+实测日志（1286 次，dt 恒定）：
+
+```text
+THINK_REGISTERED
+THINK_TICK_1_dt0.25 ... THINK_TICK_10_dt0.25
+THINK_STOP_BEGIN_at_10
+THINK_STOP_RESULT_ticks_10     ← 停排后 2 秒 tick 不增长
+THINK_TICK_11
+THINK_RESUMED_at_11
+```
+
+`Instance.QueueAfterThinks(cb)` 可用于**一次性**延迟到"世界状态稳定"（移动实体、改速度）。
+有限次链式（20 次）验证无异常：
+
+```text
+QUEUE_AFTER_THINKS_20_OK
+```
+
+**但它不能自排队做常驻循环。** 回调里再 `QueueAfterThinks` 会在同一 tick 继续执行，
+跑满 1024 次/tick 的预算后服务器失去响应：
+
+```text
+2026-12-02 两次启动，游戏均在 60 秒内未响应
+```
+
+常驻循环用 `SetThink` + `SetNextThink`。
+
+CS2 **没有** `Instance.SimpleTimer` / `CreateTimer`（那是 Garry's Mod 的 Lambda vScript）。
+
+## 2. BOT 判定
+
+**`CSPlayerPawn.IsBot()` 不存在**，`IsBot()` 在 `CSPlayerController` 上。
+
+在 pawn 上调用会抛异常，被 try/catch 吞掉后表现为"所有 BOT 都是真人"：
+
+```text
+BOT_PROBE_ROUND_START ctrl=11 pawns=11/0   ← 11 个 player，0 个被判为 bot
+```
+
+正确写法：
+
+```js
+const ctrl = pawn.GetPlayerController();
+const isBot = ctrl ? ctrl.IsBot() : false;
+```
+
+## 3. 移动
+
+纯直线追踪会卡，保守策略把 `blocked` 压到 0：
+
+```text
+stage 2B: selected_moved_blocked_targetChanged_stuck
+          NPC_ROUND_END_SUMMARY_11_248_4_12_7
+          NPC_STAGE2_SUMMARY_12_269_4_12_8
+```
+
+参数：航点上限 200、每 0.5s 重算、最小间距 56、6 秒无进展进 2 秒冷却。
+
+**没有 navmesh**，不做过完整寻路；`stuck` 是真实上限（约 6 次/3 回合）。
+
+## 4. 伤害
+
+`Entity.TakeDamage({ damage })` 走游戏正常流程（护甲、出生保护、死亡判定都在），
+返回**实际生效**的伤害：
+
+```text
+NPC_ATTACK_2_dmg0_hp100_alivetrue    ← 出生保护期，返回 0
+NPC_ATTACK_0_dmg6_hp94_alivetrue     ← 正常扣血
+```
+
+汇总：
+
+```text
+stage 3: selected_moved_blocked_targetChanged_stuck_attacks_damage_kills
+         NPC_STAGE3_SUMMARY_10_412_0_35_6_42_196_1
+```
+
+不要用 `SetHealth` 伪造攻击，它会绕过护甲和死亡判定。
+
+## 5. 生命周期
+
+```text
+stage 2C: ..._deaths_cleanups
+          NPC_ROUND_END_SUMMARY_25_921_1_33_21_43_220_1_1_1
+          NPC_ROUND_END_SUMMARY_53_2012_1_74_41_76_286_1_9_9
+          NPC_ROUND_END_SUMMARY_67_2317_1_133_51_127_421_1_13_13
+```
+
+4 回合：2317 次移动、127 次攻击、421 伤害、13 次死亡 + 13 次清理，零残留。
+
+**坑：实体移到地图外后句柄会失效。**
+
+```text
+NPC_ENTITY_REBOUND_0
+NPC_ENTITY_REBOUND_1
+NPC_ENTITY_REBOUND_2
+NPC_ENTITY_REBOUND_3
+NPC_PLACED_4_of_4
+```
+
+`Teleport` 到 z=-4096 之后 `ent.IsValid()` 返回 false，但实体还在 ——
+必须用 `FindEntitiesByName` 重新绑定，否则下一回合无法复活（表现为
+`NPC_DUPLICATE_DEATH_IGNORED_0`）。
+
+## 6. 模型
+
+**`models/player/custom_player/legacy/*.vmdl` 在 CS2 里不存在**。
+`models/player/` 下只有 `contactshadow_leftfoot` / `contactshadow_rightfoot`。
+人形模型在 `characters/models/<组>/<名>.vmdl`（见 `MODELS.md`）。
+
+**跨 addon 引用不可行**：
+
+```text
+Failed loading resource "characters/models/airi/airi.vmdl_c" (ERROR_FILEOPEN: File not found)
+```
+
+CS2 只有一个 `customgamemode` 挂载入口；MAM 的 `mm_extra_addons` 只在 `-dedicated` 生效。
+把模型复制进自己的 addon 后正常渲染（见 `MODELS.md` 的步骤）。
+
+**人形模型不能 `SetColor` / `Glow`**：会渲染成体积巨大的红色 `ERROR` 模型，日志无报错。
+
+## 7. 动画
+
+`cs_script` 没有 `SetAnimation` 方法，动画要通过实体输入：
+
+```js
+Instance.EntFireAtTarget({ target: ent, input: "SetAnimationLooping", value: "run_all" });
+```
+
+输入**确实到达了实体**：
+
+```text
+Dynamic prop npc_slot_0 (model characters/models/airi/airi.vmdl): no sequence named: idle
+```
+
+这行不是失败，是"序列名不对"。换成模型真实存在的序列名即可。
+`vmdl_c` 里的序列名是哈希存储的，读不出明文，只能试。
+
+## 8. 无法动态创建实体
+
+```text
+Method Entities.Spawn invoked with bad classname for entities[0]. Got npc_zombie.
+```
+
+`npc_zombie` / `npc_headcrab` / `npc_antlion` / `npc_combine_s` 全部是 bad classname。
+CS2 引擎保留 HL2 NPC 类的名字，但不能运行时创建；所有 NPC 必须预置在 vmap 里
+（`gm_bigcity` 沙盒就是这么做的：`spawn_group_load` 加载 core 地图）。
+
+## 9. 调试
+
+`-condebug` 的日志在 listen server 和 dedicated 下都经常不落盘。可靠替代：
+
+```js
+Console.ServerCommand("say [npc] " + msg);
+```
+
+客户端聊天可见，截图即证据。本项目的所有阶段判断都靠这个。
+
+## 10. 工坊 addon 的 cfg 执行
+
+`customgamemode` 的 cfg 在 **listen server + Online gameinfo** 下正常执行，
+在 **WithBots gameinfo** 下不执行（`say` 探针不出现），在 **dedicated** 下也不执行。
+所以 VScript 路线只能在 listen server + Online 下调试。
+
+## 11. 框架 v1.0 整机验证
+
+组合以上全部机制的 `src/npc/npc_core.vjs` 实机跑通：
+
+```text
+[npc] installed
+[npc] agents 4/4
+[npc] tick mode think interval 0.25
+[npc] death slot 0 (round_end)
+[npc] cleanup slot 0 (round_end)
+... slot 1..3
+[npc] placed 4/4
+[npc] round start ...
+[npc] attack slot 3 dmg 6 hp 76
+[npc] stuck slot 0 / chase slot 0
+```
+
+要点：
+
+- `SetThink` 循环稳定，50 秒无异常、无报错
+- 生命周期正常：回合结束 4 个全部 DEAD + CLEANUP，下一回合 `placed 4/4`
+- `TakeDamage` 造成真实伤害（`dmg 6 hp 76`）
+- `stuck` 出现得多是正常的，直线移动没有避障
+
+## 12. 一个会卡死服务器的写法（重要）
+
+**`QueueAfterThinks` 不能自排队做常驻循环。**
+
+```js
+// ✗ 这样会让游戏失去响应
+function loop() { step(); Instance.QueueAfterThinks(loop); }
+```
+
+实测两次：
+
+```text
+12/02 12:56 启动 → 3 秒后进程退出
+12/02 12:59 启动 → 60 秒时 alive=False
+```
+
+原因：`QueueAfterThinks` 的文档写着"队列处理中新增的回调会在同一 tick 继续执行"，
+自排队会一直跑到每 tick 1024 个回调的预算，把服务器 CPU 打满，客户端表现就是"未响应"。
+
+常驻循环必须用 `SetThink` + `SetNextThink(GetGameTime() + interval)`。
+`QueueAfterThinks` 只用于一次性延迟。
+## 13. per-slot 配置（Configuration 层）
+
+四个 NPC 可以各自不同强度，不用改核心代码：
+
+```js
+npcSetup({
+    slotsConfig: {
+        0: { maxHealth: 500, speed: 70, attackDamage: 20 },
+        1: { maxHealth: 60, speed: 150 },
+    },
+});
+```
+
+实测（同一回合）：
+
+```text
+[verify] slot 0 maxHP=500 speed=70  dmg=20 hp=500
+[verify] slot 1 maxHP=60  speed=150 dmg=6  hp=60
+[verify] slot 2 maxHP=100 speed=110 dmg=6  hp=100
+[verify] slot 3 maxHP=100 speed=110 dmg=6  hp=100
+```
+
+未覆盖的字段回落到全局默认（slot 1 的 `dmg=6` 就是全局值）。
+
+## 14. 示例 vmap 编译验证
+
+`examples/basic_npc/maps/npc_bootstrap.vmap`（5 个实体，模型用 CS2 自带的
+`characters/models/ctm_heavy/ctm_heavy.vmdl`）：
+
+```text
+OK: 8 compiled, 0 failed, 0 skipped
+npc_bootstrap.vpk  13318 bytes
+```
+
+零第三方资源依赖，可被 `resourcecompiler` 直接编译。
+## 15. 幂等性（P0）
+
+故意连续调用两次 `npcOnRoundStart()`：
+
+```text
+[verify] before agents=4
+[verify] after1 agents=4 placed=4
+[npc] round start repeated, re-placing
+[verify] after2 agents=4 placed=4      ← 没有变成 8 个
+```
+
+故意连续调用两次 `npcOnRoundEnd()`：
+
+```text
+[npc] round end ... dead=0 clean=0
+[npc] round end ... dead=4 clean=4
+[verify] roundend twice ok, dead=4 clean=4   ← 没有重复计数
+```
+
+同一批日志里 `relink=4` 说明回合结束把实体移出世界后，下一回合四个句柄全部重新绑定成功。
+## 16. 未验证的能力（发布时必须标注）
+
+下面这些**没有**实机验证，不能当成 PASS：
+
+| 能力 | 状态 | 原因 |
+|---|---|---|
+| `OnScriptReload` 热重载清理 | NOT VERIFIED | 需要 `-tools` 模式保存脚本才会触发，本机未跑过 |
+| 跨版本 agent 结构迁移 | NOT VERIFIED | 代码选择"重载后重建 agent"而不是迁移，未实机 |
+| 自定义地图 | NOT VERIFIED | 只在 de_dust2 验证过 |
+| 超过 4 个 NPC 并发 | NOT VERIFIED | 4 个是实测上限 |
+| 多 addon 同时挂载 | NOT VERIFIED | 结构上不支持（只有一个 `customgamemode`） |
+
+发布文案里应写「代码审查通过、未实机」，而不是「已支持」。
+
+## 17. 定位
+
+不是「CS2 的 GMod NextBot 替代品」。准确说法：
+
+> A lightweight, extensible NPC framework for CS2, built on the native
+> JavaScript scripting system (`cs_script`).
+
+价值不在复刻 GMod 的全部能力，而在 CS2 原生脚本环境里提供一套
+可复用、可配置、可扩展的 NPC 运行时。
+## 18. Integration 层（npcBootstrap）
+
+`npcBootstrap` 只做资源绑定，不碰生命周期。正反两条路径都验证过：
+
+```text
+[verify] boot valid=true  slots=4 errors=
+[verify] bad  valid=false errors=missing:nope_a,missing:nope_b
+```
+
+- 正常：`prefix + count` 找到 4 个实体，`valid=true`
+- 失败：显式给不存在的名字，返回 `valid=false` 和逐条错误，不抛异常
+
+支持显式命名（`names: [...]`），所以 Core 不被 `npc_slot_N` 这一种约定绑死。
+
+## 19. 第二张地图（de_mirage）
+
+同一份 Core、同一份 Integration、同一个 vmap，只改启动参数 `+map de_mirage`：
+
+```text
+[npc] agents 4/4
+[npc] placed 4/4
+[npc] attack slot 0 dmg 6 hp 94
+[npc] attack slot 1 dmg 6 hp 88
+[npc] attack slot 2 dmg 6 hp 82
+[npc] attack slot 3 dmg 6 hp 76
+```
+
+生成、摆放、攻击全部正常，说明框架不依赖 de_dust2 的几何或资源。
+
+**没有测量**：不同高度、狭窄走廊、开阔地下的移动质量差异。这属于 v1.2 的移动诊断，
+不能因为一张图上跑通就宣称「所有地图兼容」。
+
+## 20. 发布包
+
+```text
+powershell -File scripts/package.ps1
+→ dist/basic_npc-v1.0.0.zip   17133 bytes
+```
+
+打包前检查 5 项：addoninfo / gameinfo / cfg / vmap / 编译后的脚本，
+另外检查 cfg 无 BOM、cfg 含 `spawn_group_load` 和 `sv_cheats`、
+addon gameinfo 含 `characters`、脚本大小合理。

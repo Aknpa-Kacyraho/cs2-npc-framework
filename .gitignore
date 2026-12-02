@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+
+# build leftovers
+*.tmp
+*.log
+
+# generated example addon (produced by examples/basic_npc/build.ps1)
+examples/basic_npc/addon/
+
+# release artifacts (published as GitHub Release assets instead)
+dist/*.zip
+
+# OS
+Thumbs.db
+.DS_Store

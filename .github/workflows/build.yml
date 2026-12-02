@@ -1,0 +1,58 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build single-file runtime
+        run: node scripts/build.js
+
+      - name: Check output is not empty
+        run: test -s dist/npc_core.vjs
+
+      - name: Check output has no module syntax
+        run: |
+          if grep -qE '^\s*(import|export)\s' dist/npc_core.vjs; then
+            echo "output contains import/export"
+            exit 1
+          fi
+
+      - name: Check no dead APIs
+        run: |
+          if grep -q 'Instance.GetTime(' dist/npc_core.vjs; then
+            echo "output uses Instance.GetTime (does not exist)"
+            exit 1
+          fi
+          if grep -q 'QueueAfterThinks(npcAfterThinks)' dist/npc_core.vjs; then
+            echo "output uses a self-rescheduling QueueAfterThinks loop"
+            exit 1
+          fi
+
+      - name: Check required entry points exist
+        run: |
+          for fn in npcSetup npcInstall npcOnRoundStart npcOnRoundEnd npcStatus; do
+            if ! grep -q "function ${fn}(" dist/npc_core.vjs; then
+              echo "missing ${fn}"
+              exit 1
+            fi
+          done
+
+      - name: Report size
+        run: |
+          wc -c dist/npc_core.vjs
+          echo "lines: $(wc -l < dist/npc_core.vjs)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npc_core
+          path: dist/npc_core.vjs

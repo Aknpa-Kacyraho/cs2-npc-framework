@@ -1,0 +1,61 @@
+// debug/commands.js — cheat 命令
+//
+// 拼接顺序：第 11 个。依赖 util / lifecycle / registry。
+
+function npcStatusString() {
+    return (
+        "sel=" + npcStats.selected +
+        " mov=" + npcStats.moved +
+        " blk=" + npcStats.blocked +
+        " tgt=" + npcStats.targetChanged +
+        " stk=" + npcStats.stuck +
+        " atk=" + npcStats.attacks +
+        " dmg=" + npcStats.damage +
+        " kill=" + npcStats.kills +
+        " dead=" + npcStats.deaths +
+        " clean=" + npcStats.cleanups +
+        " hit=" + npcStats.hits +
+        " relink=" + npcStats.relinks
+    );
+}
+
+function npcRegisterCommands() {
+    Console.RegisterCheatCommand("npc_status", () => {
+        Console.Log("[npc] runtime=" + npcRuntime + " " + npcStatusString());
+        for (const a of npcAgents) {
+            Console.Log(
+                "[npc] slot " + a.slot +
+                " state=" + a.state +
+                " hp=" + a.hp +
+                " bind=" + a.binding +
+                " gen=" + a.generation
+            );
+        }
+    });
+
+    Console.RegisterCheatCommand("npc_kill", () => {
+        for (const a of npcAgents) {
+            if (!npcIsDead(a)) {
+                npcKill(a, "command");
+                return;
+            }
+        }
+        Console.Log("[npc] nothing alive");
+    });
+
+    Console.RegisterCheatCommand("npc_relink", () => {
+        const now = Instance.GetGameTime();
+        let ok = 0;
+        for (const a of npcAgents) {
+            a.relinkAfter = 0; // 强制立即重试
+            if (npcEnsure(a, now)) ok++;
+        }
+        Console.Log("[npc] relinked " + ok + "/" + npcAgents.length);
+    });
+
+    Console.RegisterCheatCommand("npc_reset", () => {
+        npcKillAll("command_reset");
+        npcOnRoundStart();
+        Console.Log("[npc] reset done");
+    });
+}
