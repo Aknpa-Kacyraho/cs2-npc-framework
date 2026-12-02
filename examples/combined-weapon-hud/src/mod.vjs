@@ -1,0 +1,86 @@
+// examples/combined-weapon-hud — 最近一次伤害
+//
+// 只加载 Weapon + HUD 两个模块：
+//   Weapon 的效果链记录「最近一次伤害」
+//   HUD 把这条记录显示在屏幕角落，3 秒后淡出
+//
+// 这个示例证明的是跨模块数据传递，不是伤害数字本身。
+//
+// 注意：OnModifyPlayerDamage 的 event.player 是**受害者**，
+// 所以显示的是「你受到的伤害」，不是「你造成的伤害」。
+
+const LAYOUT = "dmg";
+const DISPLAY_SECONDS = 3;
+
+let lastDamage = null;   // { amount, weapon, at }
+
+// ---------------------------------------------------------------- HUD
+
+hudRegisterLayout(LAYOUT, {
+    entity: "dmg_hud",
+    fields: {
+        amount: "dmg_amount",
+        weapon: "dmg_weapon",
+    },
+    panels: {
+        box: "dmg_box",
+    },
+});
+
+hudVisible(LAYOUT, "box", false);
+
+// ---------------------------------------------------------------- Weapon
+
+weaponSetup({ enabled: true, debug: true });
+
+// priority 很低，排在所有修改效果之后，拿到的 ctx.damage 是最终值。
+// 返回 undefined 表示「只观察，不修改」。
+weaponRegisterEffect("record_last", {
+    priority: -1000,
+    apply: (event, ctx) => {
+        lastDamage = {
+            amount: ctx.damage,
+            weapon: ctx.weaponName,
+            at: Instance.GetGameTime(),
+        };
+        Console.Log("[dmg] " + Math.round(ctx.damage) + " from " + ctx.weaponName);
+        return undefined;
+    },
+});
+
+// ---------------------------------------------------------------- 刷新
+
+// 这个示例不加载 NPC 模块，所以 SetThink 是空闲的。
+// 如果同一个 Mod 还要用 NPC，请改成 npcOnTick（见 docs/DEVELOPER.md）。
+Instance.SetThink(() => {
+    if (lastDamage) {
+        const age = Instance.GetGameTime() - lastDamage.at;
+        if (age <= DISPLAY_SECONDS) {
+            hudText(LAYOUT, "amount", "-" + Math.round(lastDamage.amount));
+            hudText(LAYOUT, "weapon", lastDamage.weapon);
+            hudVisible(LAYOUT, "box", true);
+        } else {
+            hudVisible(LAYOUT, "box", false);
+        }
+    }
+    Instance.SetNextThink(Instance.GetGameTime() + 0.5);
+});
+
+Instance.SetNextThink(Instance.GetGameTime() + 0.5);
+
+Instance.OnActivate(() => {
+    Console.Log("[dmg] ready, weapon api " + weaponGetApiVersion() +
+        " hud api " + hudGetApiVersion());
+});
+
+// ---- 期望 ----
+//
+// 被 BOT 打中时：
+//   [dmg] 27 from weapon_glock
+//   右下角出现：
+//
+//     LAST DAMAGE
+//     -27
+//     weapon_glock
+//
+// 3 秒后消失。

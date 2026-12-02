@@ -13,6 +13,7 @@ examples/basic-weapon/addon/
 examples/basic-hud/addon/
 examples/combined-demo/addon/
 examples/third-party-min/addon/
+examples/combined-weapon-hud/addon/
 
 # release artifacts (published as GitHub Release assets instead)
 dist/*.zip

@@ -1,0 +1,13 @@
+﻿<root>
+	<styles>
+		<include src="file://{resources}/styles/custom_game/dmg.css" />
+	</styles>
+
+	<Panel class="Root">
+		<Panel id="dmg_box" class="DmgBox">
+			<Label id="dmg_title" text="LAST DAMAGE" />
+			<Label id="dmg_amount" text="{s:amount}" />
+			<Label id="dmg_weapon" text="{s:weapon}" />
+		</Panel>
+	</Panel>
+</root>
