@@ -12,6 +12,7 @@ examples/advanced-npc/addon/
 examples/basic-weapon/addon/
 examples/basic-hud/addon/
 examples/combined-demo/addon/
+examples/third-party-min/addon/
 
 # release artifacts (published as GitHub Release assets instead)
 dist/*.zip

@@ -1,0 +1,11 @@
+<root>
+	<styles>
+		<include src="file://{resources}/styles/custom_game/toast.css" />
+	</styles>
+
+	<Panel class="Root">
+		<Panel id="toast_box" class="ToastBox">
+			<Label id="toast_message" text="{s:message}" />
+		</Panel>
+	</Panel>
+</root>

@@ -1,0 +1,77 @@
+// examples/third-party-min — NPC 死亡 → HUD 通知
+//
+// 只用两个模块的公开 API：
+//   NPC   npcSetup / npcCountAlive / npcOnTick / npcOnRoundStart
+//   HUD   hudRegisterLayout / hudText / hudOpen / hudVisible
+//
+// 不引用 arena 的任何代码，也不碰 Instance.SetThink。
+//
+// 注册 NPC 用的实体名是 vmap 里的 npc_slot_0 / npc_slot_1。
+
+const LAYOUT = "toast";
+const NPC_COUNT = 2;
+const TOAST_SECONDS = 3;
+
+// ---------------------------------------------------------------- HUD
+
+hudRegisterLayout(LAYOUT, {
+    entity: "toast_hud",
+    fields: {
+        message: "toast_message",
+    },
+    panels: {
+        toast: "toast_box",
+    },
+});
+
+// 一开始藏起来，等第一只 NPC 死掉再显示。
+hudVisible(LAYOUT, "toast", false);
+
+// ---------------------------------------------------------------- NPC
+
+npcSetup({ slots: NPC_COUNT });
+
+let lastAlive = NPC_COUNT;
+
+// NPC 没有死亡事件，只能轮询存活数。
+// 这个钩子挂在 NPC 的调度器上 —— Mod 不能自己 SetThink，会覆盖掉它。
+npcOnTick(0.5, () => {
+    const alive = npcCountAlive();
+    if (alive < lastAlive) {
+        hudText(LAYOUT, "message", "Target eliminated (" + alive + " left)");
+
+        // capture: false —— 通知不抢鼠标。
+        // timeout 交给 HUD 管理，覆盖式：新的通知重新计时。
+        hudOpen(LAYOUT, 0, "toast", { capture: false, timeout: TOAST_SECONDS });
+
+        Console.Log("[toast] " + (lastAlive - alive) + " down, " + alive + " left");
+    }
+    lastAlive = alive;
+});
+
+// 超时关闭由调用方驱动。
+npcOnTick(0.5, () => hudTick());
+
+Instance.OnRoundStart(() => {
+    lastAlive = NPC_COUNT;
+    npcOnRoundStart();
+    hudVisible(LAYOUT, "toast", false);
+    Console.Log("[toast] round start");
+});
+
+Instance.OnActivate(() => {
+    Console.Log("[toast] ready, npc api " + npcGetApiVersion() +
+        " hud api " + hudGetApiVersion());
+});
+
+// ---- 期望 ----
+//
+// 击杀第一只 NPC：
+//   [toast] 1 down, 1 left
+//   屏幕出现 "Target eliminated (1 left)"
+//
+// 击杀第二只：
+//   [toast] 1 down, 0 left
+//   通知变成 "Target eliminated (0 left)"，重新计时 3 秒
+//
+// 3 秒后通知消失。

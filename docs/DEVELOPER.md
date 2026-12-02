@@ -176,6 +176,25 @@ hudText("main", "line1", "survivors: " + npcCountAlive());
 | `OnRoundStart` / `OnRoundEnd` | **你的 Mod** |
 | `OnPlayerDisconnect` | **你的 Mod** |
 | `OnBulletImpact` | NPC 模块 |
+| `SetThink` / `SetNextThink` | NPC 模块（它的调度器） |
+
+`SetThink` 也是单回调。**不要自己调 `Instance.SetThink`** —— 会把 NPC 的调度器
+覆盖掉，而且没有任何报错。需要帧循环时挂到 NPC 的 tick 上：
+
+```js
+npcOnTick(0.5, (now) => {
+    // 每 0.5 秒跑一次，跟着 NPC 的调度走
+});
+```
+
+`npcOnTick` 的约定：
+
+| 项 | 行为 |
+|---|---|
+| 间隔 | 小于 `tickInterval` 时按 `tickInterval` 走 |
+| 异常 | 单个回调抛错只记日志，不影响其他回调 |
+| 返回值 | 取消函数，`const off = npcOnTick(...); off();` |
+| 生命周期 | 跨回合保留，换图后脚本重载会清空 |
 
 同时用多个模块时，让 HUD 不要自己管生命周期事件：
 

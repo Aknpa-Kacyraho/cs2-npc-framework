@@ -163,9 +163,24 @@ Instance.SetThink(() => {
 | HUD Input | `hudOpen` / `hudClose` / `hudVisible` 捕获与释放 | Stable |
 | HUD Activation | `hudToggleOnChat` / `hudBindKeyExperimental` 怎么打开 | 前者 Stable，后者 Experimental |
 
-`hudOpen(layout, playerSlot, panel)` 是唯一入口。
+`hudOpen(layout, playerSlot, panel, options)` 是唯一入口。
 不管玩家是通过聊天、键盘还是地图触发器打开的，最后都调它 ——
 以后找到可靠的键盘方案，HUD 核心不用改。
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `panel` | `"box"` | 要显示的 panel 的逻辑名 |
+| `options.capture` | `true` | `false` = 不抢鼠标，用于通知类面板 |
+| `options.timeout` | 15 | 秒，超时由 `hudTick()` 关闭 |
+
+通知用法：
+
+```js
+hudText("main", "message", "Target eliminated");
+hudOpen("main", slot, "toast", { capture: false, timeout: 3 });
+```
+
+新通知覆盖旧的：再次 `hudOpen` 会重置计时，不需要自己维护队列。
 
 ## 点击
 

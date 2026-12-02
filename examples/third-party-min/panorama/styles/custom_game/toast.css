@@ -1,0 +1,19 @@
+/* 通知面板：顶部中间，深色底，3 秒后由 HUD 隐藏。 */
+
+.ToastBox {
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 120px;
+	padding: 10px 18px;
+	background-color: #000000cc;
+	border: 1px solid #78a0ffcc;
+}
+
+#toast_message {
+	color: #ffffff;
+	font-size: 20px;
+}
+
+.Hidden {
+	opacity: 0;
+}
