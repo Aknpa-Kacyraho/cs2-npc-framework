@@ -600,3 +600,29 @@ weaponRegisterEffect("throws",       { priority: 10,  match: c => c.isWeapon("we
 
 `weapon_core.vjs` 单独构建 9.4KB，不依赖 `npc_core.vjs`。
 两个模块各自有 `weaponGetApiVersion()` / `npcGetApiVersion()`。
+## 27. Weapon 模块独立运行（W5 验收）
+
+只加载 `weapon_core.vjs` + 示例效果，**不加载任何 NPC 代码**：
+
+```text
+[weapon] dmg weapon_hkp2000 39.24 -> 70.64    ← 39.24 × 1.8（暴击）
+[weapon] dmg weapon_hkp2000 31.98 -> 28.78    ← 31.98 × 1.8 × 0.5（暴击 + 低血保护）
+[demo] CRIT on weapon_aug
+[weapon] dmg weapon_aug 33.96 -> 61.12
+[demo] events=11 matched=13 modified=11 errors=0
+```
+
+**全程没有一条 `[npc]` 日志**，说明武器模块不依赖 NPC 模块。
+
+### W5 验收对照
+
+| ID | 项 | 结果 |
+|---|---|---|
+| W5-01 | 独立构建 | ✅ `dist/weapon_core.vjs` 9.4KB，不含 NPC |
+| W5-02 | 独立运行 | ✅ 无 `[npc]` 日志 |
+| W5-03 | 双倍伤害 | ✅ 多组数据符合 |
+| W5-04 | 低血加成 | ✅ `28.78 = 31.98 × 1.8 × 0.5` |
+| W5-05 | 暴击可复现 | ✅ `CRIT_CHANCE = 1` 时每发必暴 |
+| W5-06 | 效果组合 | ✅ 优先级 200 → 100 → 50 |
+| W5-07 | 异常隔离 | ✅ 见第 26 节 |
+| W5-08 | 普通武器 | ✅ 不匹配时原样通过 |

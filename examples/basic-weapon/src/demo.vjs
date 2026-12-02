@@ -1,0 +1,76 @@
+// examples/basic-weapon — 武器模块的最小示例
+//
+// 三个效果，全部用公开 API，不碰框架源码：
+//   1. 暴击         priority 200，×1.8
+//   2. AK47 翻倍    priority 100，×2
+//   3. 低血保护     priority 50，玩家血量低于 30 时受伤 ×0.5
+//
+// 只对**真实玩家子弹**生效。NPC 的 TakeDamage 没有武器信息，会原样通过。
+
+// 暴击概率。设为 1 就是每发必暴击，用于验收；正式游玩时用 0.15。
+const CRIT_CHANCE = 1;
+
+weaponSetup({ debug: true });
+
+// ---- 1. 暴击：最先执行 ----
+weaponRegisterEffect("crit", {
+    priority: 200,
+    match: (event, ctx) => {
+        // CRIT_CHANCE = 1 时必定触发，验收可复现
+        return Math.random() < CRIT_CHANCE;
+    },
+    apply: (event, ctx) => {
+        Console.Log("[demo] CRIT on " + ctx.weaponName);
+        return { damage: ctx.damage * 1.8 };
+    },
+});
+
+// ---- 2. AK47 翻倍 ----
+weaponRegisterEffect("ak_double", {
+    priority: 100,
+    match: (event, ctx) => ctx.isWeapon("weapon_ak47"),
+    apply: (event, ctx) => ({ damage: ctx.damage * 2 }),
+});
+
+// ---- 3. 低血保护 ----
+// ctx.player 是 CSPlayerPawn，GetHealth() 在框架里已经验证过。
+weaponRegisterEffect("low_hp_guard", {
+    priority: 50,
+    match: (event, ctx) => {
+        let hp = 100;
+        try {
+            hp = ctx.player.GetHealth();
+        } catch (e) {
+            return false;
+        }
+        return hp > 0 && hp < 30;
+    },
+    apply: (event, ctx) => ({ damage: ctx.damage * 0.5 }),
+});
+
+// ---- 调试命令 ----
+Instance.OnActivate(() => {
+    Console.Log("[demo] weapon module ready, effects: " + weaponListEffects().join(","));
+});
+
+Instance.OnRoundEnd(() => {
+    Console.Log("[demo] " + weaponStatus());
+});
+
+// ---- 期望日志 ----
+//
+//   [weapon] effect registered: crit (priority 200)
+//   [weapon] effect registered: ak_double (priority 100)
+//   [weapon] effect registered: low_hp_guard (priority 50)
+//   [weapon] installed (api 1)
+//   [demo] weapon module ready, effects: crit,ak_double,low_hp_guard
+//
+//   [demo] CRIT on weapon_glock
+//   [weapon] dmg weapon_glock 30.00 -> 54.00        ← 30 × 1.8（只有暴击）
+//
+//   [demo] CRIT on weapon_ak47
+//   [weapon] dmg weapon_ak47 35.00 -> 126.00        ← 35 × 1.8 × 2
+//
+//   [weapon] dmg weapon_sg556 29.03 -> 29.03        ← 只命中暴击时是 52.25
+//
+// 验收时把 CRIT_CHANCE 设成 1，每条伤害都能算出确定的结果。

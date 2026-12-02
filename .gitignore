@@ -9,6 +9,7 @@ node_modules/
 examples/basic_npc/addon/
 examples/hello-npc/addon/
 examples/advanced-npc/addon/
+examples/basic-weapon/addon/
 
 # release artifacts (published as GitHub Release assets instead)
 dist/*.zip
