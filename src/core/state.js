@@ -9,6 +9,9 @@
 const NPC_VERSION = "1.4.1";
 const NPC_API_VERSION = 1;
 
+// npc_config 的持久化格式版本。字段语义变化时才 +1。
+const NPC_CONFIG_SCHEMA = 1;
+
 const NPC_STATE = {
     IDLE: "IDLE",
     CHASE: "CHASE",

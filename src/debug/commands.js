@@ -65,8 +65,7 @@ function npcRegisterCommands() {
     });
 
     Console.RegisterCheatCommand("npc_config_clear", () => {
-        try { Instance.SetSaveData(""); } catch (e) { }
-        Console.Log("[npc] saved config cleared");
+        npcClearConfig();
     });
 
     Console.RegisterCheatCommand("npc_reset", () => {

@@ -53,8 +53,46 @@ const NPC_NUMBER_FIELDS = [
     "stuckMinProgress", "stuckCooldown", "spawnRadius", "relinkRetryInterval",
 ];
 
+// 允许出现在 npc_config 里的字段。白名单之外的键直接拒绝，
+// 避免拼错的键悄悄写进存档、让用户以为生效了。
+const NPC_CONFIG_WHITELIST = {
+    schemaVersion: true,
+    slots: true,
+    namePrefix: true,
+    slotNames: true,
+    tickInterval: true,
+    speed: true,
+    sightRange: true,
+    attackRange: true,
+    attackDamage: true,
+    attackCooldown: true,
+    attackEnabled: true,
+    maxHealth: true,
+    bulletDamage: true,
+    targetBots: true,
+    behavior: true,
+    slotsConfig: true,
+    anim: true,
+    waypointMax: true,
+    waypointRefresh: true,
+    minSpacing: true,
+    stuckTimeout: true,
+    stuckMinProgress: true,
+    stuckCooldown: true,
+    spawnRadius: true,
+    deadZ: true,
+    relinkRetryInterval: true,
+    debug: true,
+};
+
 function npcValidateConfig(cfg) {
     const errors = [];
+
+    for (const key of Object.keys(cfg)) {
+        if (!NPC_CONFIG_WHITELIST[key]) {
+            errors.push("unknown field: " + key);
+        }
+    }
 
     for (const key of NPC_NUMBER_FIELDS) {
         const v = cfg[key];
@@ -81,6 +119,7 @@ function npcValidateConfig(cfg) {
 }
 
 function npcSaveConfig(json) {
+    // 事务式：解析 → 校验 → 写存档。任何一步失败都不改动运行中的配置。
     let parsed;
     try {
         parsed = JSON.parse(json);
@@ -88,8 +127,12 @@ function npcSaveConfig(json) {
         npcLog("npc_config: not valid JSON");
         return false;
     }
-    if (!parsed || typeof parsed !== "object") {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         npcLog("npc_config: expected a JSON object");
+        return false;
+    }
+    if (Object.keys(parsed).length === 0) {
+        npcLog("npc_config: empty object, nothing to do");
         return false;
     }
 
@@ -99,14 +142,28 @@ function npcSaveConfig(json) {
         return false;
     }
 
+    if (parsed.schemaVersion === undefined) parsed.schemaVersion = NPC_CONFIG_SCHEMA;
+
     try {
         Instance.SetSaveData(NPC_SAVE_PREFIX + JSON.stringify(parsed));
     } catch (e) {
         npcLog("npc_config: save failed " + String(e));
         return false;
     }
-    npcLog("npc_config: saved, applies on next round start");
+
+    npcLog("npc_config: saved (schema " + parsed.schemaVersion + "), applies on next round start");
     return true;
+}
+
+// 清持久化覆盖，并把运行中的配置恢复成框架默认值。
+function npcClearConfig() {
+    try {
+        Instance.SetSaveData("");
+    } catch (e) {
+        npcLog("npc_config_clear: save data clear failed " + String(e));
+    }
+    Object.assign(npcConfig, NPC_DEFAULTS, { anim: Object.assign({}, NPC_DEFAULTS.anim) });
+    npcLog("npc_config_clear: persisted override removed, defaults restored");
 }
 
 function npcInstall() {
