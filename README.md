@@ -105,6 +105,25 @@ powershell -File examples/basic_npc/build.ps1   # 生成可运行 addon
 
 打这个包：`powershell -File scripts/package.ps1` → `dist/basic_npc-v1.0.0.zip`。
 
+## 分发状态
+
+| 渠道 | 状态 | 说明 |
+|---|---|---|
+| GitHub | ✅ 已发布 | `v1.0.0`，含 `npc_core.vjs` 与 `basic_npc-v1.0.0.zip` |
+| Steam Workshop | ⚠️ Unlisted | item `3848979195`，**需要手动启动参数** |
+
+**工坊版本不是订阅即玩。** 它是 overlay addon，必须这样启动：
+
+```text
+cs2.exe -steam -insecure -console -worldwide
+  -disable_workshop_command_filtering
+  +game_type 3 +game_mode 0 +map de_dust2
+  customgamemode 3848979195 nomapvalidation true +sv_lan 1
+```
+
+从游戏内 Workshop 地图浏览器直接选中它能否自动挂载，**尚未验证**
+（需要真实客户端 UI 操作，无法在没有人工点击的情况下确认）。
+
 ## 安装
 
 完整步骤见 [`docs/INSTALL.md`](docs/INSTALL.md)：从空 addon 到能跑的 NPC，含目录结构、cfg、vmap、打包、启动和排错表。
