@@ -139,7 +139,9 @@ const arena = {
 function refreshStatus() {
     const alive = npcCountAlive();
     if (alive < arena.lastAlive) {
-        arena.kills += arena.lastAlive - alive;
+        const killed = arena.lastAlive - alive;
+        arena.kills += killed;
+        Console.Log("[arena] " + killed + " npc down, survivors " + alive + ", kills " + arena.kills);
     }
     arena.lastAlive = alive;
 
@@ -206,19 +208,11 @@ hudOnClick((event) => {
 
 // ---------------------------------------------------------------- tick
 
-let nextStatus = 0;
-
-Instance.SetThink(() => {
-    const now = Instance.GetGameTime();
-
+// SetThink 是单回调：NPC 模块已经拥有它，Mod 再注册会覆盖调度器。
+// 每帧的更新挂在 NPC 的 tick 上，间隔 0.5 秒。
+npcOnTick(0.5, () => {
     hudTick();
-
-    if (now >= nextStatus) {
-        nextStatus = now + 0.5;
-        refreshStatus();
-    }
-
-    Instance.SetNextThink(now + 0.25);
+    refreshStatus();
 });
 
 Instance.OnActivate(() => {

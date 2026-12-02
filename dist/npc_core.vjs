@@ -1073,7 +1073,55 @@ function npcThink() {
         npcLog("tick error " + String(e));
     }
 
+    // Mod 层的 tick 钩子。SetThink 是单回调，Mod 再注册一个会覆盖掉
+    // 这个调度器，所以需要每帧更新状态的 Mod 只能挂在这里。
+    try {
+        npcRunExternalTicks(now);
+    } catch (e) {
+        npcLog("external tick error " + String(e));
+    }
+
     npcArmThink(npcConfig.tickInterval);
+}
+
+function npcRunExternalTicks(now) {
+    for (const entry of npcExternalTicks) {
+        if (now < entry.next) continue;
+        entry.next = now + entry.interval;
+        try {
+            entry.fn(now);
+        } catch (e) {
+            npcLog("tick hook error: " + String(e));
+        }
+    }
+}
+
+// 注册一个跟随 NPC 调度的 tick 回调。
+//
+//   npcOnTick(0.5, (now) => { hudText("main", "line1", ...); });
+//
+// 间隔小于 tickInterval 时按 tickInterval 走。返回值是取消函数。
+function npcOnTick(interval, fn) {
+    if (typeof interval === "function") {
+        fn = interval;
+        interval = npcConfig.tickInterval;
+    }
+    if (typeof fn !== "function") {
+        npcLog("npcOnTick: expected a function");
+        return null;
+    }
+
+    const entry = {
+        fn: fn,
+        interval: Math.max(npcConfig.tickInterval, interval || npcConfig.tickInterval),
+        next: Instance.GetGameTime(),
+    };
+    npcExternalTicks.push(entry);
+
+    return function () {
+        const i = npcExternalTicks.indexOf(entry);
+        if (i >= 0) npcExternalTicks.splice(i, 1);
+    };
 }
 
 function npcStartScheduler() {
