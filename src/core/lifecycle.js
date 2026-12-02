@@ -76,4 +76,7 @@ function npcResetAgent(agent, now) {
     agent.lastProgressAt = now;
     agent.stuckUntil = 0;
     agent.anim = "";
+    agent._engagedOnce = false;
+    agent._wasStuck = false;
+    agent._warnedBehavior = false;
 }

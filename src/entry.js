@@ -127,6 +127,14 @@ function npcOnRoundStart() {
 
 function npcOnRoundEnd() {
     npcLog("round end " + npcStatusString());
+    npcLog(
+        "MOVE_SUMMARY stuck=" + npcStats.stuck +
+        " recovered=" + npcStats.recovered +
+        " near=" + npcStats.stuckNear +
+        " mid=" + npcStats.stuckMid +
+        " far=" + npcStats.stuckFar +
+        " blockedMoves=" + npcStats.blockedMoves
+    );
     npcKillAll("round_end");
     npcRuntime = NPC_RUNTIME.ROUND_END;
 }

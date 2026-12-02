@@ -18,6 +18,11 @@ const npcStats = {
     cleanups: 0,
     hits: 0,
     relinks: 0,
+    stuckNear: 0,
+    stuckMid: 0,
+    stuckFar: 0,
+    blockedMoves: 0,
+    recovered: 0,
 };
 
 let npcRuntime = NPC_RUNTIME.UNINITIALIZED;

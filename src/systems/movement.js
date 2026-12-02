@@ -52,6 +52,7 @@ function npcMoveTowards(agent, goalPos, now, dt) {
 
     if (step < 0.5) {
         npcStats.blocked++;
+        npcStats.blockedMoves++;
         if (npcMoveLogBudget > 0) {
             npcMoveLogBudget--;
             npcLog("move blocked slot " + agent.slot);
@@ -74,6 +75,10 @@ function npcMoveTowards(agent, goalPos, now, dt) {
     }
 
     npcStats.moved++;
+    if (agent._wasStuck) {
+        agent._wasStuck = false;
+        npcStats.recovered++;
+    }
     if (npcMoveLogBudget > 0) {
         npcMoveLogBudget--;
         npcLog("move slot " + agent.slot);
@@ -85,10 +90,14 @@ function npcMoveTowards(agent, goalPos, now, dt) {
         agent.lastProgressAt = now;
     } else if (now - agent.lastProgressAt > npcConfig.stuckTimeout) {
         npcStats.stuck++;
+        if (newDist <= 200) npcStats.stuckNear++;
+        else if (newDist <= 800) npcStats.stuckMid++;
+        else npcStats.stuckFar++;
         agent.stuckUntil = now + npcConfig.stuckCooldown;
         agent.goal = null;
         agent.bestDist = 1e9;
         agent.state = NPC_STATE.IDLE;
+        agent._wasStuck = true;
         // 诊断：区分"目标还在远处"和"已经到了但挤不进去"
         npcLog(
             "stuck slot " + agent.slot +

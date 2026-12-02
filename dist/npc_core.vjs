@@ -113,6 +113,11 @@ const npcStats = {
     cleanups: 0,
     hits: 0,
     relinks: 0,
+    stuckNear: 0,
+    stuckMid: 0,
+    stuckFar: 0,
+    blockedMoves: 0,
+    recovered: 0,
 };
 
 let npcRuntime = NPC_RUNTIME.UNINITIALIZED;
@@ -494,6 +499,9 @@ function npcResetAgent(agent, now) {
     agent.lastProgressAt = now;
     agent.stuckUntil = 0;
     agent.anim = "";
+    agent._engagedOnce = false;
+    agent._wasStuck = false;
+    agent._warnedBehavior = false;
 }
 
 // ---------------------------------------------------------------- src/systems/targeting.js
@@ -596,6 +604,7 @@ function npcMoveTowards(agent, goalPos, now, dt) {
 
     if (step < 0.5) {
         npcStats.blocked++;
+        npcStats.blockedMoves++;
         if (npcMoveLogBudget > 0) {
             npcMoveLogBudget--;
             npcLog("move blocked slot " + agent.slot);
@@ -618,6 +627,10 @@ function npcMoveTowards(agent, goalPos, now, dt) {
     }
 
     npcStats.moved++;
+    if (agent._wasStuck) {
+        agent._wasStuck = false;
+        npcStats.recovered++;
+    }
     if (npcMoveLogBudget > 0) {
         npcMoveLogBudget--;
         npcLog("move slot " + agent.slot);
@@ -629,10 +642,14 @@ function npcMoveTowards(agent, goalPos, now, dt) {
         agent.lastProgressAt = now;
     } else if (now - agent.lastProgressAt > npcConfig.stuckTimeout) {
         npcStats.stuck++;
+        if (newDist <= 200) npcStats.stuckNear++;
+        else if (newDist <= 800) npcStats.stuckMid++;
+        else npcStats.stuckFar++;
         agent.stuckUntil = now + npcConfig.stuckCooldown;
         agent.goal = null;
         agent.bestDist = 1e9;
         agent.state = NPC_STATE.IDLE;
+        agent._wasStuck = true;
         // 诊断：区分"目标还在远处"和"已经到了但挤不进去"
         npcLog(
             "stuck slot " + agent.slot +
@@ -797,7 +814,11 @@ const npcCtx = {
     chase: function (agent, target) {
         if (agent.state !== NPC_STATE.CHASE) {
             agent.state = NPC_STATE.CHASE;
-            npcStats.selected++;
+            // 只统计"首次交战"，否则 ATTACK/CHASE 来回切会让计数每拍 +1
+            if (!agent._engagedOnce) {
+                agent._engagedOnce = true;
+                npcStats.selected++;
+            }
             npcSyncAnim(agent);
         }
         agent.target = target;
@@ -1141,6 +1162,14 @@ function npcOnRoundStart() {
 
 function npcOnRoundEnd() {
     npcLog("round end " + npcStatusString());
+    npcLog(
+        "MOVE_SUMMARY stuck=" + npcStats.stuck +
+        " recovered=" + npcStats.recovered +
+        " near=" + npcStats.stuckNear +
+        " mid=" + npcStats.stuckMid +
+        " far=" + npcStats.stuckFar +
+        " blockedMoves=" + npcStats.blockedMoves
+    );
     npcKillAll("round_end");
     npcRuntime = NPC_RUNTIME.ROUND_END;
 }

@@ -64,7 +64,11 @@ const npcCtx = {
     chase: function (agent, target) {
         if (agent.state !== NPC_STATE.CHASE) {
             agent.state = NPC_STATE.CHASE;
-            npcStats.selected++;
+            // 只统计"首次交战"，否则 ATTACK/CHASE 来回切会让计数每拍 +1
+            if (!agent._engagedOnce) {
+                agent._engagedOnce = true;
+                npcStats.selected++;
+            }
             npcSyncAnim(agent);
         }
         agent.target = target;
