@@ -82,7 +82,10 @@ npcRegisterBehavior("guard", (agent, ctx) => {
 npcSetup({
     slots: NPC_SLOTS,
     speed: 120,
-    maxHealth: 150,
+    // 子弹伤害是固定的（OnBulletImpact 拿不到武器伤害），
+    // 所以血量要配成「两三枪就倒」，否则手感像在打墙。
+    maxHealth: 60,
+    bulletDamage: 45,
     attackDamage: 3,
     attackCooldown: 3,
     spawnRadius: 400,

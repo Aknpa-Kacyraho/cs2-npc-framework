@@ -225,3 +225,57 @@ hudText("main", "line1", "agents: " + alive);
 ```
 
 示例见 `examples/combined-demo/`。
+## 11. 事件与共享资源所有权
+
+`cs_script` 的多数事件是**单回调**：注册第二个会覆盖第一个，而且没有报错。
+所以「谁拥有这个事件」必须写死，不能靠约定。
+
+### 11.1 所有权表
+
+| 资源 / 事件 | 所有者 | 所有权 | 注册方式 | 第三方规则 | 覆盖后果 |
+|---|---|---|---|---|---|
+| `OnModifyPlayerDamage` | Weapon | Exclusive | `weaponRegisterEffect` | 必须通过 Weapon API | 直接注册会替换 Weapon 的回调，伤害链失效 |
+| `OnCustomHudClicked` | HUD | Exclusive | `hudOnClick` | 必须通过 HUD API | 直接注册会替换 HUD 的转发器 |
+| `OnPlayerChat` | HUD | Exclusive | `hudToggleOnChat` | 必须通过 HUD API | 直接注册会替换 HUD 的命令处理 |
+| `SetThink` / `SetNextThink` | NPC | Exclusive | `npcOnTick(interval, fn)` | **禁止直接调用** | 直接调用会替换 NPC 调度器，NPC 停止更新 |
+| `OnRoundStart` | Mod | Exclusive | Mod 自己注册 | Mod 生命周期 | 后注册覆盖先注册 |
+| `OnRoundEnd` | Mod | Exclusive | Mod 自己注册 | Mod 生命周期 | 同上 |
+| `OnPlayerDisconnect` | Mod | Exclusive | Mod 自己注册 | Mod 生命周期 | 同上 |
+
+### 11.2 为什么不是全部独占
+
+`OnRoundStart` / `OnRoundEnd` / `OnPlayerDisconnect` 归 Mod 所有，
+不是「框架拥有然后转发」—— 因为框架不知道 Mod 想在这些时机做什么。
+
+同时用多个模块时，Mod 自己注册一次，然后分发：
+
+```js
+hudInstall({ manageEvents: false });   // HUD 不抢 OnRoundEnd
+
+Instance.OnRoundEnd(() => {
+    npcOnRoundEnd();
+    hudCloseAll("main");
+});
+```
+
+### 11.3 三种所有权类型
+
+| 类型 | 含义 | 例子 |
+|---|---|---|
+| Exclusive | 只有一个回调，注册第二个会静默覆盖 | 上面表里的全部 |
+| Managed | 模块内部持有，对第三方暴露注册 API | `npcOnTick`、`hudOnClick` |
+| Shared | 引擎本身支持多订阅者 | 目前没有确认的例子 |
+
+**不要根据事件名字推断所有权**。`OnPlayerChat` 听起来像「大家都能听」，
+但实测只有第一个回调生效。
+
+### 11.4 失败模式
+
+| 行为 | 结果 |
+|---|---|
+| 第三方直接注册独占事件 | 模块静默失效，没有报错 |
+| 第三方在 Mod 里注册两次同一事件 | 后者覆盖前者 |
+| 模块在事件期间修改注册表 | 本次事件用快照，下次生效（Weapon 已验证） |
+
+这条规则是 DEV-01 的直接产物：第三方示例写 `Instance.SetThink` 时，
+arena 的 HUD 完全停止更新，而日志里没有任何错误。
