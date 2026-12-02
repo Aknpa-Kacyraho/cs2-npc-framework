@@ -246,6 +246,32 @@ slotsConfig: {
 
 ---
 
+## 版本
+
+框架版本和 API 版本是两回事：
+
+```js
+npcGetVersion();     // "1.1.0"  每次发布都会变，包括 bugfix
+npcGetApiVersion();  // 1        只在公开接口不兼容时才 +1
+```
+
+第三方 addon 应该检查 **API 版本**，不是框架版本：
+
+```js
+if (!npcRequireApi(1)) {
+    throw new Error("NPC Framework API too old");
+}
+npcSetup({ slots: 4 });
+```
+
+检查必须放在 `npcSetup()` **之前** —— 否则 Core 可能已经创建了部分实体才发现不兼容。
+
+构建产物的第一行也带了版本：
+
+```text
+// CS2 NPC Framework — runtime 1.1.0 (api 1)
+```
+
 ## 版本兼容
 
 `v1.0.0` 的 API 视为稳定。破坏性变更会提升次版本号并在 `CHANGELOG.md` 说明。

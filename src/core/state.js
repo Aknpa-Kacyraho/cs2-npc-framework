@@ -2,6 +2,13 @@
 //
 // 拼接顺序：第 1 个。此文件只声明常量，不调用任何引擎 API。
 
+// 框架版本与 API 版本分离：
+//   NPC_VERSION     随每次发布变化（bugfix 也变）
+//   NPC_API_VERSION 只在公开接口发生不兼容变化时才 +1
+// 第三方 addon 应该检查 API 版本，而不是框架版本。
+const NPC_VERSION = "1.1.0";
+const NPC_API_VERSION = 1;
+
 const NPC_STATE = {
     IDLE: "IDLE",
     CHASE: "CHASE",

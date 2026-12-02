@@ -105,6 +105,17 @@ powershell -File examples/basic_npc/build.ps1   # 生成可运行 addon
 
 打这个包：`powershell -File scripts/package.ps1` → `dist/basic_npc-v1.0.0.zip`。
 
+## 试试看
+
+想在游戏里看到它跑起来：
+
+**Steam Workshop — [CS2 NPC Framework Demo](https://steamcommunity.com/sharedfiles/filedetails/?id=3848979195)**
+
+工坊版本是**体验入口**，演示框架在真实环境里的效果。
+它需要手动启动参数（见下方「分发状态」），不是订阅即玩。
+
+想自己做 NPC：继续往下读，从 `examples/hello-npc/` 开始。
+
 ## 分发状态
 
 | 渠道 | 状态 | 说明 |

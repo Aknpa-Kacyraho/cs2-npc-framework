@@ -131,6 +131,23 @@ function npcOnRoundEnd() {
     npcRuntime = NPC_RUNTIME.ROUND_END;
 }
 
+function npcGetVersion() {
+    return NPC_VERSION;
+}
+
+function npcGetApiVersion() {
+    return NPC_API_VERSION;
+}
+
+// 第三方 addon 应在 npcSetup 之前检查，避免 Core 已经创建部分实体才发现不兼容。
+function npcRequireApi(minVersion) {
+    if (NPC_API_VERSION < minVersion) {
+        npcLog("API too old: core=" + NPC_API_VERSION + " required=" + minVersion);
+        return false;
+    }
+    return true;
+}
+
 function npcStatus() {
     return npcStatusString();
 }
