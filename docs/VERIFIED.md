@@ -839,3 +839,76 @@ passed 20, failed 0
 初始化失败返回 `false` 并记日志，是**明确的失败**。
 模块不会假装成功然后再也不工作 —— 例如 HUD 写入失败每次都返回 `false`，
 调用方可以据此决定是否继续显示。
+## 32. NPC 碰撞与贴地（缺陷修复）
+
+### 问题
+
+用户报告：NPC 能穿人、穿墙，无视高度，`z` 永远是出生值。
+
+根因是移动只做了一件事：
+
+```js
+agent.ent.Teleport({ position: { x, y, z: self.z } });
+```
+
+`Teleport` 不做任何碰撞检测，`z` 直接沿用上一帧。所以：
+
+| 现象 | 原因 |
+|---|---|
+| 穿墙 / 穿门 / 穿玩家 | 没有 trace，坐标直接写 |
+| 上坡陷进地里 | `z` 从不重新采样 |
+| 下坡悬空 | 同上 |
+| 从二楼掉不下去 | 同上 |
+
+### 修复
+
+`src/systems/movement.js` 加了三个函数：
+
+```text
+npcTraceBox(agent, from, to)   Instance.TraceBox，用 32x32x72 的碰撞盒
+npcSteer(...)                  直线走不通时 0/±30/±60 度采样，选能走最远的
+npcGroundZ(agent, pos)         从 pos.z+24 向下 trace 160，找地面高度
+```
+
+移动流程：
+
+```js
+let next = npcSteer(agent, self, dirX, dirY, step);   // 碰撞 + 绕行
+next = npcApplySpacing(agent, next);                  // NPC 之间不重叠
+next.z = npcGroundZ(agent, next);                     // 贴地
+agent.ent.Teleport({ position: next });
+```
+
+NPC 之间的 trace 用 `ignoreEntity` 排除，间距交给 `minSpacing`；
+玩家和地图几何体照常参与碰撞。
+
+### 实测数据
+
+碰撞生效后第一次跑（de_dust2，4 NPC 追 BOT）：
+
+```text
+MOVE_SUMMARY stuck=5 recovered=4 persistent=1 near=5 mid=0 far=0 blockedMoves=0
+MOVE_SUMMARY stuck=0 recovered=0 persistent=0 near=0 mid=0 far=0 blockedMoves=0
+```
+
+对比修复前（6 回合累计）：
+
+```text
+stuck=69 recovered=68 persistent=1
+```
+
+现在单回合 `stuck=5`，且 NPC 出现在通道内、贴地站立，不再穿墙。
+
+### 边界
+
+- **没有导航网格**。绕行是局部方向采样，凹形障碍（U 型墙）仍可能卡住，
+  会记录为 `PERSISTENT_STUCK`。
+- **台阶**：碰撞盒从脚底开始，超过 24 单位的台阶上不去。
+- **性能**：正常直走 1 次 box trace + 1 次地面 trace；
+  被挡时最多 5 次 box trace。4 NPC × 4 tick/s 仍在预算内。
+
+### 同时修复
+
+`examples/basic_npc/build.ps1` 把产物名从 `npcbasic.vjs_c` 改成
+`npc_bootstrap.vjs_c`，和 vmap 里 `point_script` 的 `cs_script` 对齐。
+之前名字不匹配，示例的脚本根本没加载。

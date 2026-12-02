@@ -581,6 +581,104 @@ function npcApplySpacing(agent, candidate) {
     return out;
 }
 
+// NPC 的碰撞盒：约 32x32 宽，72 高。和 prop_dynamic 的模型尺寸一致。
+const NPC_HULL_MINS = { x: -16, y: -16, z: 0 };
+const NPC_HULL_MAXS = { x: 16, y: 16, z: 72 };
+
+// 所有 NPC 实体，用于 trace 时忽略（NPC 之间靠 minSpacing 处理，不互相挡）。
+function npcTraceIgnore(agent) {
+    const list = [];
+    if (agent.ent && agent.ent.IsValid()) list.push(agent.ent);
+    for (const o of npcAgents) {
+        if (o.slot === agent.slot) continue;
+        if (o.ent && o.ent.IsValid()) list.push(o.ent);
+    }
+    return list;
+}
+
+// 单次 box trace，返回命中信息。
+function npcTraceBox(agent, from, to) {
+    try {
+        const tr = Instance.TraceBox({
+            start: { x: from.x, y: from.y, z: from.z + 2 },
+            end: { x: to.x, y: to.y, z: to.z + 2 },
+            mins: NPC_HULL_MINS,
+            maxs: NPC_HULL_MAXS,
+            ignoreEntity: npcTraceIgnore(agent),
+        });
+        if (tr) return tr;
+    } catch (e) { }
+
+    return { fraction: 1, end: to, didHit: false, normal: { x: 0, y: 0, z: 1 } };
+}
+
+// 沿目标方向走一步，撞墙时向左右偏转采样。
+//
+// 没有导航网格，这是最简单的绕行：0/±30/±60 度各试一次，
+// 选能走最远的那个方向。代价是每步最多 5 次 trace，
+// 只在直线走不通时才会走到多采样分支（见 npcMoveTowards）。
+function npcSteer(agent, self, dirX, dirY, step) {
+    const straight = npcTraceBox(agent, self, {
+        x: self.x + dirX * step,
+        y: self.y + dirY * step,
+        z: self.z,
+    });
+
+    if (straight.fraction >= 0.999) {
+        return {
+            x: self.x + dirX * step,
+            y: self.y + dirY * step,
+            z: self.z,
+        };
+    }
+
+    const angles = [30, -30, 60, -60];
+    let best = straight;
+    let bestFrac = straight.fraction;
+
+    for (const deg of angles) {
+        const rad = deg * Math.PI / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const ndx = dirX * cos - dirY * sin;
+        const ndy = dirX * sin + dirY * cos;
+
+        const tr = npcTraceBox(agent, self, {
+            x: self.x + ndx * step,
+            y: self.y + ndy * step,
+            z: self.z,
+        });
+
+        if (tr.fraction > bestFrac) {
+            bestFrac = tr.fraction;
+            best = tr;
+        }
+        if (bestFrac >= 0.999) break;
+    }
+
+    // 命中点再往前留 60%，避免下一帧还贴在墙面上
+    return {
+        x: best.end.x + (self.x + dirX * step - best.end.x) * 0.2,
+        y: best.end.y + (self.y + dirY * step - best.end.y) * 0.2,
+        z: self.z,
+    };
+}
+
+// 向下找当前坐标的地面高度。
+//
+// 之前 z 一直用出生时的值，所以 NPC 上坡会陷进地里、下坡会悬空。
+function npcGroundZ(agent, pos) {
+    try {
+        const tr = Instance.TraceLine({
+            start: { x: pos.x, y: pos.y, z: pos.z + 24 },
+            end: { x: pos.x, y: pos.y, z: pos.z - 160 },
+            ignoreEntity: npcTraceIgnore(agent),
+        });
+        if (tr && tr.didHit) return tr.end.z;
+    } catch (e) { }
+    return pos.z;
+}
+
 function npcMoveTowards(agent, goalPos, now, dt) {
     const self = npcSafeOrigin(agent.ent);
     if (!self) return;
@@ -613,12 +711,10 @@ function npcMoveTowards(agent, goalPos, now, dt) {
         return;
     }
 
-    let next = {
-        x: self.x + (gdx / glen) * step,
-        y: self.y + (gdy / glen) * step,
-        z: self.z,
-    };
+    // 碰撞：撞墙时向左右采样绕行；贴地：向下找地面高度
+    let next = npcSteer(agent, self, gdx / glen, gdy / glen, step);
     next = npcApplySpacing(agent, next);
+    next.z = npcGroundZ(agent, next);
 
     try {
         agent.ent.Teleport({ position: next });

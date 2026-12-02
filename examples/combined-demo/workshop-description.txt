@@ -1,0 +1,17 @@
+﻿[CS2 Mod Framework - Playground Demo]
+
+A minimal playground that runs three independent runtime modules together.
+
+  NPC     4 enemies: 2 patrol around waypoints, 2 guard a position
+  WEAPON  AK47 damage x2 through the effect chain
+  HUD     status panel, plus a menu
+
+Open the menu: type  !arena  in chat.
+
+This is a framework demo, not a complete game mode. The point is to show
+that the three modules can be combined by a Mod without touching each other.
+
+Deployed with the Online gameinfo requirement of workshop addons.
+
+Developers: https://github.com/Aknpa-Kacyraho/cs2-npc-framework
+Docs: docs/DEVELOPER.md, docs/MODULE_CONTRACT.md

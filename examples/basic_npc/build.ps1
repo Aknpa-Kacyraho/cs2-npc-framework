@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = Split-Path -Parent (Split-Path -Parent $here)
 $core = Join-Path $repo "dist\npc_core.vjs"
-$short = "npcbasic"
+$short = "npc_bootstrap"
 $addon = Join-Path $here "addon"
 $rc = Join-Path $Cs2Root "game\bin\win64\resourcecompiler.exe"
 
