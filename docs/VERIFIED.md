@@ -626,3 +626,83 @@ weaponRegisterEffect("throws",       { priority: 10,  match: c => c.isWeapon("we
 | W5-06 | 效果组合 | ✅ 优先级 200 → 100 → 50 |
 | W5-07 | 异常隔离 | ✅ 见第 26 节 |
 | W5-08 | 普通武器 | ✅ 不匹配时原样通过 |
+
+## 28. HUD 模块（实机，含 9 个失败尝试）
+
+HUD 是三个模块里坑最多的一个：布局文件、地图实体、资源编译、文本变量，
+每一层都能让你「什么都看不见」而**没有任何报错**。
+
+### 最终跑通的链路
+
+```text
+panorama/layout/custom_game/npc_hud.vxml      ← 源文件，扩展名必须 .vxml
+panorama/styles/custom_game/npc_hud.css
+        ↓ resourcecompiler -i <vxml> -game <csgo> -nop4
+panorama/layout/custom_game/npc_hud.vxml_c
+panorama/styles/custom_game/npc_hud.vcss_c
+        ↓ 打包进 addon（VpkDirectories + publish_rules 都要 include panorama）
+工坊 VPK
+        ↓ 地图 vmap 里放 custom_hud_layout 实体，layout 指向 .vxml
+屏幕
+```
+
+实机结果（`players` 和 `t=` 都是每秒刷新，不是静态文本）：
+
+```text
+NPC FRAMEWORK
+players: 5
+t=83s
+```
+
+模块日志：
+
+```text
+[demo] hud module ready, api 1
+[hud] installed (api 1)
+[hud] layout attached: main (npc_hud_controller)
+```
+
+### 失败路径（全部实测）
+
+| # | 做法 | 结果 |
+|---|---|---|
+| 1 | 只把 `.xml` 放进 addon | 不显示，无报错 |
+| 2 | `.xml` 当源文件编译 | `0 compiled, 1 failed` |
+| 3 | 编译成 `.vxml_c` 但地图里没有实体 | 不显示，无报错 |
+| 4 | `<root class="...">` 根节点带属性 | 编译失败 |
+| 5 | 第一个 Panel 带 `id` | `Found root panel with 'id' attribute, which is not permitted` |
+| 6 | `position: 24px 24px` 放左上角 | 被小地图盖住，误判为「不显示」 |
+| 7 | `position: 400px 20px` 放顶部 | 被队伍 HUD 盖住 |
+| 8 | `horizontal-align: center` | 不生效，根容器没有可用宽高 |
+| 9 | `SetThink` 后不调 `SetNextThink` | tick 只跑一次，文本永远停在初始值 |
+| 10 | `{s:name}` 设在父 Panel 上 | 文本为空 |
+
+### 文本更新的正确写法
+
+```xml
+<Label id="hud_line1" text="{s:line1}" />
+```
+
+```js
+hud.SetDialogVariableString("hud_line1", "line1", "players: 4");
+```
+
+**每个带 `{s:}` 的 Label 必须有自己的 id**，变量设在 Label 上。
+写在祖先 Panel 上不会向下传递 —— 这是最容易错的一步。
+
+### CSS 限制（Panorama 不是网页）
+
+实测被静默丢弃的：`display`、`flex-direction`、`rgba()`、`calc()`。
+可用的：`flow-children: down`、8 位 hex 颜色、`position: x y 0`、`opacity`。
+`root` 下的第一个 Panel 不能带 `id`，但可以带 `class`。
+
+### 验收对照
+
+| ID | 项 | 结果 |
+|---|---|---|
+| H1-01 | 模块独立构建 | ✅ `dist/hud_core.vjs` 9.1KB，不引用 npc / weapon |
+| H1-02 | 布局加载 | ✅ `[hud] layout attached: main (npc_hud_controller)` |
+| H1-03 | 静态文本 | ✅ 标题渲染 |
+| H1-04 | 动态文本 | ✅ `players: 5`、`t=83s` 持续刷新 |
+| H1-05 | 与原生 UI 共存 | ✅ 回合结算面板出现时自动隐藏 |
+| H1-06 | 点击回调 | ⚠️ 代码已接，未做完整交互验收 |

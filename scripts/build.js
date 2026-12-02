@@ -53,6 +53,20 @@ const MODULES = [
         required: ["weaponRegisterEffect", "weaponSetup", "weaponInstall", "weaponStatus"],
         forbidden: ["Instance.GetTime("],
     },
+    {
+        id: "hud",
+        order: [
+            "src/hud/state.js",
+            "src/hud/registry.js",
+            "src/hud/api.js",
+        ],
+        out: path.join(ROOT, "dist", "hud_core.vjs"),
+        versionSrc: "src/hud/state.js",
+        versionKey: null,
+        apiKey: "HUD_API_VERSION",
+        required: ["hudRegisterLayout", "hudText", "hudVisible", "hudOnClick", "hudStatusText"],
+        forbidden: ["Instance.GetTime("],
+    },
 ];
 
 function fail(msg) {

@@ -1,0 +1,38 @@
+/* Panorama 不是网页：display/flexbox/rgba()/calc() 会被静默丢弃。
+   布局用 flow-children，颜色用 8 位 hex。
+
+   custom_hud 的根容器没有可用的宽高，所以 horizontal-align / vertical-align
+   都退化到左上角；这里用固定坐标避开小地图。 */
+
+.HudBox {
+	position: 400px 140px 0px;
+	flow-children: down;
+	width: 320px;
+	padding: 12px 16px;
+	background-color: #000000dd;
+	border: 1px solid #78a0ffcc;
+}
+
+#hud_title {
+	color: #8fb0ff;
+	font-size: 14px;
+	font-weight: bold;
+	letter-spacing: 1px;
+}
+
+#hud_line1 {
+	color: #ffffff;
+	font-size: 22px;
+}
+
+#hud_line2 {
+	color: #b0b8c8;
+	font-size: 16px;
+}
+
+/* 回合结算/记分板出现时藏起来 */
+.HUD_WINPANEL_VISIBLE .HudBox,
+.HUD_SCOREBOARD_VISIBLE .HudBox,
+.HUD_ENDOFMATCH_VISIBLE .HudBox {
+	opacity: 0;
+}

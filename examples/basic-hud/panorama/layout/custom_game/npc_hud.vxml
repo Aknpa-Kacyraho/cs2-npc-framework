@@ -1,0 +1,13 @@
+<root>
+	<styles>
+		<include src="file://{resources}/styles/custom_game/npc_hud.css" />
+	</styles>
+
+	<Panel class="Root">
+		<Panel id="hud_box" class="HudBox">
+			<Label id="hud_title" text="NPC FRAMEWORK" />
+			<Label id="hud_line1" text="{s:line1}" />
+			<Label id="hud_line2" text="{s:line2}" />
+		</Panel>
+	</Panel>
+</root>

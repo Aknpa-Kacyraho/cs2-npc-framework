@@ -1,0 +1,70 @@
+// examples/basic-hud — 用 hud_core.vjs 驱动一个自定义 HUD
+//
+// 地图里必须有 custom_hud_layout 实体（make_vmap.py 负责），
+// 它的 layout 属性指向 panorama/layout/custom_game/npc_hud.vxml。
+//
+// 能力边界（官方文档）：
+//   布局只能有 Panel / Label / Image / Button
+//   属性只有 id / class / hittest（Label 多 text，Image 多 src）
+//   没有客户端脚本、没有事件绑定，只能由服务器改类名和文本
+
+const HUD_LAYOUT = "main";
+
+hudRegisterLayout(HUD_LAYOUT, {
+    entity: "npc_hud_controller",
+    fields: {
+        line1: "hud_line1",
+        line2: "hud_line2",
+    },
+    panels: {
+        box: "hud_box",
+    },
+});
+
+let nextUpdate = 0;
+
+function onThink() {
+    const now = Instance.GetGameTime();
+
+    if (now >= nextUpdate) {
+        nextUpdate = now + 2;
+
+        const players = Instance.FindEntitiesByClass("player");
+        let alive = 0;
+        for (const p of players) {
+            try {
+                if (p.IsAlive()) alive++;
+            } catch (e) { }
+        }
+
+        hudTexts(HUD_LAYOUT, {
+            line1: "players: " + alive,
+            line2: "t=" + Math.floor(now) + "s",
+        });
+    }
+
+    // 必须重排，否则 SetThink 只会跑一次。
+    Instance.SetNextThink(Instance.GetGameTime() + 0.25);
+}
+
+Instance.OnActivate(() => {
+    Console.Log("[demo] hud module ready, api " + hudGetApiVersion());
+    hudInstall();
+    Instance.SetNextThink(Instance.GetGameTime() + 0.25);
+});
+
+Instance.SetThink(onThink);
+
+// ---- 期望 ----
+//
+// 屏幕上方出现一个半透明框：
+//
+//   NPC FRAMEWORK
+//   players: 4
+//   t=42s
+//
+// 如果什么都没有，按顺序检查：
+//   1. 地图里有没有 custom_hud_layout 实体（make_vmap.py 负责）
+//   2. 实体的 layout 属性是不是 panorama/layout/custom_game/npc_hud.vxml
+//   3. addon 的 publish_rules.txt 有没有 include panorama
+//   4. .vxml / .css 有没有被 resourcecompiler 编译成 _c

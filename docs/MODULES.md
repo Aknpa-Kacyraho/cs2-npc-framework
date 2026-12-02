@@ -2,20 +2,28 @@
 
 目标产品名：**CS2 Mod Framework**（当前仓库仍叫 `cs2-npc-framework`，见 `ROADMAP.md`）。
 
+## 状态
+
+| 模块 | 状态 | API |
+|---|---|---|
+| NPC | 已发布 v1.4.1 | v1 |
+| Weapon | 已实现，实验阶段，未发布 | v1 |
+| HUD | 已实现，实验阶段，未发布 | v1 |
+
 ## 三个层次
 
 ```text
 Framework        运行时与 API，开发者用
    ↓
-Module           Framework 的功能单元（NPC、Weapon…）
+Module           Framework 的功能单元（NPC、Weapon、HUD…）
    ↓
 Mod              最终产物，玩家订阅
 ```
 
 | 层 | 谁用 | 例子 |
 |---|---|---|
-| Framework | 开发者 | `npcSetup` / `weaponRegisterEffect` / 配置 / 日志 / 错误处理 |
-| Module | 开发者 | NPC 行为注册、武器效果注册 |
+| Framework | 开发者 | `npcSetup` / `weaponRegisterEffect` / `hudText` / 配置 / 日志 / 错误处理 |
+| Module | 开发者 | NPC 行为注册、武器效果注册、HUD 布局注册 |
 | Mod | 玩家 | 工坊 item，一个具体玩法 |
 
 **玩家订阅的是 Mod，不是 Framework。** 运行时随 Mod 一起分发，不要让人额外订阅一个前置 item。
@@ -36,11 +44,6 @@ Mod              最终产物，玩家订阅
 
 ### Weapon Module（已实现，实验阶段，尚未发布）
 
-| 模块 | 状态 |
-|---|---|
-| NPC | 已发布 v1.4.1 |
-| Weapon | 已实现，实验阶段，尚未发布（API v1） |
-
 **定位**：现有武器的玩法扩展，不是自定义武器。
 效果链、优先级、异常隔离已在实机验证，详见 [`WEAPON.md`](WEAPON.md)。
 
@@ -51,31 +54,45 @@ Mod              最终产物，玩家订阅
 | 开火、换弹、拾取事件钩子 | 改模型/皮肤（那是 WeaponPaints 的领域） |
 | 弹药管理（`SetClipAmmo`） | 改变射速、后坐力 |
 
-**第一版范围**：伤害计算扩展 + 最基础的效果组合。
-
 **对外说法**必须是「武器玩法扩展」，不能是「自定义武器框架」。
+
+### HUD Module（已实现，实验阶段，尚未发布）
+
+**定位**：屏幕自定义面板，给 Mod 显示状态或做简单菜单。
+详见 [`HUD.md`](HUD.md)。
+
+| 能做 | 不能做 |
+|---|---|
+| Panel / Label / Image / Button 自定义面板 | 改原生 HUD（血量、金钱、雷达） |
+| 服务器驱动文本、class 切换 | 客户端脚本、事件绑定 |
+| 点击回调 + 输入捕获 | flexbox / 自由布局 / 动画 |
+| 和原生 UI 状态联动（`HUD_WINPANEL_VISIBLE` 等） | 运行时改图片（未验证） |
+
+**三个必要条件**：`.vxml` 源 + `custom_hud_layout` 实体 + 打包规则放行 panorama。
+缺一个就只看到空白。
 
 ## 共享什么，不共享什么
 
-| 能力 | NPC | Weapon | 是否抽公共层 |
-|---|---|---|---|
-| 注册机制 | behavior | effect | **暂不**（等第二种需求出现） |
-| 配置 | `npc_config` | `weapon_config` | 暂不 |
-| 生命周期 | agent | effect | 暂不 |
-| 事件分发 | 自有 | 自有 | 暂不 |
-| 日志 | `[npc]` | `[weapon]` | 可以共用格式 |
-| 错误处理 | try/catch + 日志 | 同 | 可以共用 |
+| 能力 | NPC | Weapon | HUD | 是否抽公共层 |
+|---|---|---|---|---|
+| 注册机制 | behavior | effect | layout | **暂不**（等真实共性出现） |
+| 配置 | `npc_config` | `weapon_config` | `hudSetup` | 暂不 |
+| 生命周期 | agent | effect | layout | 暂不 |
+| 事件分发 | 自有 | 自有 | 自有 | 暂不 |
+| 日志 | `[npc]` | `[weapon]` | `[hud]` | 统一格式 |
+| 错误处理 | try/catch + 日志 | 同 | 同 | 统一风格 |
 
-**不要为了复用而提前抽象。** NPC 是唯一经过实机验证的模块，
+**不要为了复用而提前抽象。** NPC 是唯一经过长时间实机验证的模块，
 此时提取 `registerModule/registerBehavior/registerEffect` 这种通用注册系统属于过度设计。
 
-等 Weapon 模块真的出现第二种注册需求，再提取两者**真实共有**的部分。
+三个模块真正共有的只有「日志前缀 + try/catch + 注册表」这几行，
+抽出来的收益小于耦合成本。
 
 ## 模块之间
 
-- NPC 和 Weapon **没有代码依赖**
-- 但可以协作：武器效果影响 NPC 伤害，NPC 攻击触发武器事件
-- 协作通过事件，不通过互相 import
+- NPC / Weapon / HUD **没有代码依赖**
+- 但可以协作：武器效果影响 NPC 伤害，NPC 状态显示在 HUD 上
+- 协作通过事件和公开 API，不通过互相 import
 
 ## 什么不属于 Framework
 

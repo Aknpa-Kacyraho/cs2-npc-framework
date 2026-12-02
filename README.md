@@ -80,11 +80,23 @@ src/                      多文件源码（维护用）
   systems/ai.js             agent 推进 + 默认 aggressive 行为
   debug/commands.js         cheat 命令
   entry.js                  装配 / 幂等 / 热重载
-scripts/build.js          拼接 → dist/npc_core.vjs
+  weapon/state.js           武器模块：常量 + 统计
+  weapon/registry.js        效果注册 + 优先级排序
+  weapon/hooks.js           独占伤害钩子 + 效果链
+  hud/state.js              HUD 模块：常量 + 布局表
+  hud/registry.js           布局注册 + 实体解析
+  hud/api.js                文本 / class / 点击
+scripts/build.js          拼接 → dist/{npc,weapon,hud}_core.vjs
 scripts/package.ps1       打包示例 addon → dist/basic_npc-v*.zip
-dist/npc_core.vjs         发布产物（单文件）
-docs/                     架构、验证、API、模型、伤害、限制、行为、安装
-examples/basic_npc/       最小可复现示例（一键构建）`n  examples/hello-npc/       你的第一个自定义 NPC（5 分钟）`n  examples/advanced-npc/    守卫 / 巡逻 / 猎手 三种行为组合`n  examples/basic-weapon/   武器模块示例（不加载 NPC）
+dist/npc_core.vjs         NPC 产物（单文件，41KB）
+dist/weapon_core.vjs      武器产物（9KB，零依赖）
+dist/hud_core.vjs         HUD 产物（9KB，零依赖）
+docs/                     架构、验证、API、模型、伤害、HUD、限制、行为、安装
+examples/basic_npc/       最小可复现示例（一键构建）
+examples/hello-npc/       你的第一个自定义 NPC（5 分钟）
+examples/advanced-npc/    守卫 / 巡逻 / 猎手 三种行为组合
+examples/basic-weapon/    武器模块示例（不加载 NPC）
+examples/basic-hud/       HUD 模块示例（自定义面板）
 ```
 
 `cs_script` 没有模块加载器，所以**发布产物必须是单文件**。源码拆分只为维护。
@@ -107,12 +119,18 @@ powershell -File examples/basic_npc/build.ps1   # 生成可运行 addon
 
 ## 试试看
 
-想在游戏里看到它跑起来：
+**Steam Workshop（Friends Only）** — 当前有 5 张地图的演示 item：
 
-**Steam Workshop — [CS2 NPC Framework Demo](https://steamcommunity.com/sharedfiles/filedetails/?id=3848979195)**
+| 地图 | item |
+|---|---|
+| de_dust2 | `3848979195` |
+| de_mirage | `3849482808` |
+| de_inferno | `3849482920` |
+| cs_office | `3849482944` |
+| cs_italy | `3849482966` |
 
-工坊版本是**体验入口**，演示框架在真实环境里的效果。
-它需要手动启动参数（见下方「分发状态」），不是订阅即玩。
+从游戏内 Workshop 菜单选中就能进，不需要命令：`addoninfo.txt` 里的 `maps`
+决定地图，`cfg/maps/<map>.cfg` 负责加载 NPC。
 
 想自己做 NPC：继续往下读，从 `examples/hello-npc/` 开始。
 
@@ -120,20 +138,12 @@ powershell -File examples/basic_npc/build.ps1   # 生成可运行 addon
 
 | 渠道 | 状态 | 说明 |
 |---|---|---|
-| GitHub | ✅ 已发布 | `v1.0.0`，含 `npc_core.vjs` 与 `basic_npc-v1.0.0.zip` |
-| Steam Workshop | ⚠️ Unlisted | item `3848979195`，**需要手动启动参数** |
+| GitHub | ✅ 已发布 | tag `v1.4.1` |
+| Steam Workshop | ✅ 5 个 item | Friends Only，订阅即玩 |
 
-**工坊版本不是订阅即玩。** 它是 overlay addon，必须这样启动：
-
-```text
-cs2.exe -steam -insecure -console -worldwide
-  -disable_workshop_command_filtering
-  +game_type 3 +game_mode 0 +map de_dust2
-  customgamemode 3848979195 nomapvalidation true +sv_lan 1
-```
-
-从游戏内 Workshop 地图浏览器直接选中它能否自动挂载，**尚未验证**
-（需要真实客户端 UI 操作，无法在没有人工点击的情况下确认）。
+**订阅即玩的关键**是 `cfg/maps/<map>.cfg`：引擎在关卡初始化时执行
+`exec maps/<mapname>.cfg`，`spawn_group_load` 必须写在这个文件里，
+不能只写在 `gamemode_custom_server.cfg`（那会导致双加载）。
 
 ## 安装
 
