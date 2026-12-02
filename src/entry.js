@@ -303,7 +303,8 @@ function npcOnRoundEnd() {
         " near=" + npcStats.stuckNear +
         " mid=" + npcStats.stuckMid +
         " far=" + npcStats.stuckFar +
-        " blockedMoves=" + npcStats.blockedMoves
+        " blockedMoves=" + npcStats.blockedMoves +
+        " spacingBlocked=" + npcStats.spacingBlocked
     );
     npcKillAll("round_end");
     npcRuntime = NPC_RUNTIME.ROUND_END;

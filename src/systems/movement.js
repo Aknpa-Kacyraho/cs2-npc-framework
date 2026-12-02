@@ -4,6 +4,7 @@
 
 function npcApplySpacing(agent, candidate) {
     let out = candidate;
+    let pushed = false;
     for (const o of npcAgents) {
         if (o.slot === agent.slot) continue;
         if (npcIsDead(o)) continue;
@@ -24,8 +25,9 @@ function npcApplySpacing(agent, candidate) {
             y: out.y + (dy / len) * push,
             z: out.z,
         };
+        pushed = true;
     }
-    return out;
+    return { pos: out, pushed: pushed };
 }
 
 // NPC 的碰撞盒：约 32x32 宽，72 高。和 prop_dynamic 的模型尺寸一致。
@@ -164,7 +166,26 @@ function npcMoveTowards(agent, goalPos, now, dt) {
 
     // 碰撞：撞墙时向左右采样绕行；贴地：向下找地面高度
     let next = npcSteer(agent, self, gdx / glen, gdy / glen, step);
-    next = npcApplySpacing(agent, next);
+
+    // coherence: spacing 改变了最终位置，刚才 steer 的碰撞保证已经失效。
+    // 被其他 NPC 挤到墙里时退回 spacing 前的位置（那一版是 trace 过的）。
+    const beforeSpacing = next;
+    const spaced = npcApplySpacing(agent, next);
+    if (spaced.pushed) {
+        const check = npcTraceBox(agent, self, spaced.pos);
+        if (check.fraction < 0.999) {
+            npcStats.spacingBlocked++;
+            if (npcMoveLogBudget > 0) {
+                npcMoveLogBudget--;
+                npcLog("spacing blocked slot " + agent.slot);
+            }
+            next = beforeSpacing;
+        } else {
+            next = spaced.pos;
+        }
+    } else {
+        next = spaced.pos;
+    }
 
     const ground = npcGroundZ(agent, next);
     if (ground !== null) next.z = ground;

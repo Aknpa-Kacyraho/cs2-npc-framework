@@ -22,6 +22,7 @@ const npcStats = {
     stuckMid: 0,
     stuckFar: 0,
     blockedMoves: 0,
+    spacingBlocked: 0,
     recovered: 0,
     persistentStuck: 0,
 };

@@ -88,6 +88,22 @@ hudTexts("main", { line1: "players: 4", line2: "t=42s" });
 **规则**：带 `{s:name}` 的 Label **必须有自己的 `id`**，变量设在这个 Label 上。
 设在祖先 Panel 上不会生效 —— 这也是实测踩出来的。
 
+### `field` 的两种用法
+
+`field` 可以是**逻辑名**（走 `layout.fields` 映射），也可以**直接是 Label id**：
+
+```js
+hudRegisterLayout("main", { fields: { line1: "hud_line1" } });
+
+hudText("main", "line1", "...");      // 映射到 hud_line1
+hudText("main", "hud_line1", "...");  // 直接用 id
+```
+
+两种都合法。「未注册」不等于「不存在」：框架看不到 Panorama XML，
+无法判断 Label 是否真的存在。以后要做严格校验就另外加字段注册检查，
+不要改这个 fallback 语义。
+设在祖先 Panel 上不会生效 —— 这也是实测踩出来的。
+
 相同值重复写会被跳过（模块内部缓存），不需要自己节流。
 
 ## 显隐和 class
