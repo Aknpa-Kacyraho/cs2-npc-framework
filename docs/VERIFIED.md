@@ -429,3 +429,61 @@ stuck=69  recovered=68  persistent=0  near=27 mid=30 far=12 blockedMoves=4
 
 `persistentStuck` 需要"连续卡住"才会触发，玩家站着不动永远测不出来。
 必须用 `targetBots: true` 让 NPC 追会移动的目标，详见 `docs/TEST-PLAN.md`。
+## 23. 「订阅即玩」的机制确认（关键）
+
+之前一直以为工坊启动需要玩家手输 `customgamemode`。查了
+[Source 2 Wiki: Addons over existing maps](https://source2.wiki/Basics/working-on-content/addons/addons-over-maps)
+（更新于 2026-09-29）后确认不是：
+
+> Picking the item in the workshop menu ingame launches the map this key advertises
+> with the addon mounted, so the player never types anything.
+>
+> The menu sets a map group of the form `@workshop/<id>/<map>`, which the server turns
+> into `map <map> customgamemode=<id> nomapvalidation=true`, with `<map>` taken from
+> the item's `maps` key.
+
+也就是说：**只要 `addoninfo.txt` 里有 `maps = ["de_dust2"]`，玩家从 Workshop 菜单点就能进，
+不需要任何命令。**
+
+### 之前漏掉的一环
+
+同一页还写着：
+
+> On level init the game runs `exec maps/<mapname>.cfg`, which resolves as
+> `cfg/maps/<mapname>.cfg`.
+
+我们之前只做了 `cfg/gamemode_custom_server.cfg`，**没有做 `cfg/maps/<map>.cfg`**。
+所以菜单启动时 `spawn_group_load` 根本不会执行。
+
+补上之后实测：
+
+```text
+[EngineServiceManager] Mounting addon '3848979195'
+[InputService] execing maps/de_dust2.cfg
+[cs_script] [npc] agents 4/4
+[cs_script] [npc] placed 4/4
+```
+
+### 踩到的双加载
+
+第一版补完 cfg 后出现了两套 NPC：
+
+```text
+[npc] agents 4/4
+[npc] agents 0/4      ← 第二个 point_script
+```
+
+因为命令行启动会**同时**执行 `gamemode_custom_server.cfg` 和 `cfg/maps/<map>.cfg`，
+两个都写了 `spawn_group_load`。
+
+修法：
+
+- `gamemode_custom_server.cfg` 只留 `sv_cheats 1`（通用）
+- `cfg/maps/<map>.cfg` 负责 `sv_cheats 1` + `spawn_group_load`
+
+修完只剩一次 `agents 4/4`。
+
+### 结论
+
+**「订阅 → 从 Workshop 菜单选中 → 进入地图 → NPC 出现」这条链路在机制上是成立的。**
+仍然没有真人从头点一遍的录像证据，但引擎行为已经用 `execing maps/de_dust2.cfg` 确认。

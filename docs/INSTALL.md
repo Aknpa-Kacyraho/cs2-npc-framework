@@ -67,16 +67,33 @@
 
 **`characters` 这一行必须有**，否则放在 `characters/models/` 下的模型不会进包。
 
-## 4. cfg/gamemode_custom_server.cfg
+## 4. cfg —— 两个文件，职责不同
+
+**`cfg/maps/<mapname>.cfg`** 是「订阅即玩」的关键。玩家从 Workshop 菜单选中 addon 时，
+游戏执行 `exec maps/<mapname>.cfg`；没有这个文件，菜单启动时什么都不会发生。
 
 ```text
+cfg/maps/de_dust2.cfg
+
 sv_cheats 1
 spawn_group_load npc_bootstrap
-say [npc] cfg loaded
+say [npc] de_dust2 cfg loaded
 ```
 
+**`cfg/gamemode_custom_server.cfg`** 只在命令行 `customgamemode` 启动时执行。
+**不要**在这里写 `spawn_group_load` —— 两条路径都走时会出现两套 NPC：
+
+```text
+cfg/gamemode_custom_server.cfg
+
+sv_cheats 1
+say [npc] gamemode cfg loaded
+```
+
+每张要支持的地图都要有一个 `cfg/maps/<mapname>.cfg`，内容相同。
+
 - `spawn_group_load` 的组名 = vmap 文件名（不带扩展名）
-- `say` 是探针：聊天里看不到它，说明 cfg 没执行
+- `say` 是探针：日志里看不到它，说明 cfg 没执行
 
 **文件必须是 UTF-8 无 BOM。** 带 BOM 会让所有命令失效，且不报明显错误。
 

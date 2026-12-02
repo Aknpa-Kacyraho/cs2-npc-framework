@@ -53,11 +53,20 @@ $scriptDir = Join-Path $addon "scripts\vscripts\build"
 New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
 Copy-Item $compiled (Join-Path $scriptDir "$short.vjs_c") -Force
 
-$cfgDir = Join-Path $addon "cfg"
+$cfgDir = Join-Path $addon "cfg\maps"
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
 [IO.File]::WriteAllText(
-    (Join-Path $cfgDir "gamemode_custom_server.cfg"),
+    (Join-Path $cfgDir "de_dust2.cfg"),
     "sv_cheats 1`nspawn_group_load npc_bootstrap`nsay [advanced-npc] cfg loaded`n",
+    (New-Object Text.UTF8Encoding($false))
+)
+
+# command-line launch also runs gamemode_custom_server.cfg; it must NOT load the
+# spawn group again or the map ends up with two sets of NPCs.
+$cfgRoot = Join-Path $addon "cfg"
+[IO.File]::WriteAllText(
+    (Join-Path $cfgRoot "gamemode_custom_server.cfg"),
+    "sv_cheats 1`nsay [npc] gamemode cfg loaded`n",
     (New-Object Text.UTF8Encoding($false))
 )
 
