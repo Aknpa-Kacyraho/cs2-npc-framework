@@ -89,6 +89,12 @@ function npcMoveTowards(agent, goalPos, now, dt) {
         agent.goal = null;
         agent.bestDist = 1e9;
         agent.state = NPC_STATE.IDLE;
-        npcLog("stuck slot " + agent.slot);
+        // 诊断：区分"目标还在远处"和"已经到了但挤不进去"
+        npcLog(
+            "stuck slot " + agent.slot +
+            " toTarget " + Math.round(newDist) +
+            " toGoal " + Math.round(glen) +
+            " blocked " + npcStats.blocked
+        );
     }
 }

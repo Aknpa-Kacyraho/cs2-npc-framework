@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.1.0
+
+Integration 与扩展能力。核心目标从「能运行 NPC」变成「别人能基于它写自己的 NPC」。
+
+### 新增
+
+- `npcBootstrap({ prefix, count, names })` — 只做实体查找，返回 `{ slots, valid, errors }`，失败不抛异常
+- `npcRegisterBehavior(name, think)` — 第三方注册行为，同名覆盖
+- `npcGetBehavior` / `npcListBehaviors`
+- per-slot 配置：`slotsConfig: { 0: { maxHealth, speed, attackDamage, behavior, ... } }`
+- `ctx` 行为上下文：`findNearestTarget` / `distanceTo` / `moveTo` / `moveToPoint` / `retreatFrom` / `attack` / `chase` / `idle` / `log`
+- `docs/API.md` — 全部公开接口、配置默认值、错误处理、版本兼容
+- `docs/BEHAVIOR.md` — 行为开发指南，含 guard / patrol / coward 三个可抄示例
+- `docs/INSTALL.md` — 从空 addon 到能跑的 NPC，12 节
+- `examples/hello-npc/` — 5 分钟做出第一个自定义 NPC 的完整示例
+- 移动诊断：`stuck` 日志带 `toTarget` / `toGoal` / `blocked`
+- 未知 behavior 名回落 `aggressive` 并打一次日志（之前静默回落）
+
+### 变更
+
+- 源码拆成 14 个模块（`core/` + `integration/` + `systems/` + `debug/`），构建时拼成单文件
+- Entity Registry 与实例分离：`binding`（BOUND/LOST）+ `generation`（重绑代次）
+- 重绑改为按需 + 2 秒重试间隔
+- Scheduler 成为唯一的 tick 所有者
+
+### 验证
+
+- de_mirage 跨地图（同一份 Core / 同一份 Integration / 同一个 vmap）
+- 自定义行为隔离：`pacifist` 行为只作用于 slot 2，其余三个正常攻击
+- 幂等性：连调两次 RoundStart / RoundEnd，实体数量和统计都不翻倍
+- `npcBootstrap` 正反路径（正常 4 个 / 显式错误名返回 errors）
+
+## v1.0.0
 ## v1.0.0
 
 首个可用版本：在**官方 CS2 地图**上用 `cs_script` 跑自定义 NPC。

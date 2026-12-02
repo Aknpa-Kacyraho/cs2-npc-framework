@@ -1,0 +1,59 @@
+// examples/hello-npc — 你的第一个自定义 NPC
+//
+// 这个文件只写「你的东西」。框架本体由 build.ps1 拼在最前面。
+//
+// 目标：4 个 NPC 里，slot 0 是一个只会站着看你的守卫，另外三个照常追人。
+// 全程不改框架源码。
+
+// ---- 1. 注册你自己的行为 ----
+//
+// 行为函数每 0.25 秒被调用一次，签名为 (agent, ctx)。
+// 这里故意写得最笨：不动、不攻击、只在第一次运行时打一行日志。
+
+npcRegisterBehavior("hello", (agent, ctx) => {
+    if (!agent._helloLogged) {
+        agent._helloLogged = true;
+        Console.Log("[hello-npc] slot " + agent.slot + " is running MY behaviour");
+    }
+
+    // 想让它动起来，把下面这行换成：
+    //   const t = ctx.findNearestTarget(agent, 600);
+    //   if (t) { ctx.chase(agent, t); ctx.moveTo(agent, t); }
+    ctx.idle(agent);
+});
+
+// ---- 2. 配置 NPC ----
+//
+// 不写 slotsConfig 的槽位用全局默认（aggressive 行为）。
+
+npcSetup({
+    slots: 4,
+    debug: true,
+    slotsConfig: {
+        0: {
+            behavior: "hello",
+            maxHealth: 500,
+            speed: 60,
+        },
+    },
+});
+
+// ---- 3. 接线 ----
+
+Instance.OnRoundStart(() => npcOnRoundStart());
+Instance.OnRoundEnd(() => npcOnRoundEnd());
+
+// ---- 4. 验证 ----
+//
+// 进游戏后看控制台/日志，应该出现：
+//
+//   [npc] behavior registered: aggressive
+//   [npc] behavior registered: hello
+//   [npc] agents 4/4
+//   [npc] placed 4/4
+//   [hello-npc] slot 0 is running MY behaviour
+//   [npc] attack slot 1 dmg 6 ...      ← 另外三个在打你
+//
+// 如果 slot 0 也在攻击你，说明 behavior 没生效：
+//   - 检查 npcRegisterBehavior 是否在 npcSetup 之前
+//   - 检查 slotsConfig[0].behavior 名字是否拼错（拼错会回落 aggressive 并打日志）

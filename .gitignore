@@ -7,6 +7,7 @@ node_modules/
 
 # generated example addon (produced by examples/basic_npc/build.ps1)
 examples/basic_npc/addon/
+examples/hello-npc/addon/
 
 # release artifacts (published as GitHub Release assets instead)
 dist/*.zip
