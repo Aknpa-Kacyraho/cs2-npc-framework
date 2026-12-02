@@ -1,17 +1,53 @@
-﻿[CS2 Mod Framework - Playground Demo]
+﻿[CS2 Mod Framework - Playground Demo] v1.5.0
 
-A minimal playground that runs three independent runtime modules together.
+An experimental VScript mod framework for CS2, shown through a small arena.
 
-  NPC     4 enemies: 2 patrol around waypoints, 2 guard a position
-  WEAPON  AK47 damage x2 through the effect chain
-  HUD     status panel, plus a menu
+The point of this map is to show how a Mod combines three independent modules:
+NPC, Weapon and HUD. Each one is a single-file runtime, and a Mod decides which
+ones to include.
 
-Open the menu: type  !arena  in chat.
+WHAT YOU SEE HERE
+------------------------------------------------------------------------
+NPC      Four enemies: two patrol around waypoints, two guard a position.
+         They collide with walls, follow the floor and chase the player.
+WEAPON   AK47 damage is doubled through the effect chain.
+HUD      Status panel in the top left, plus a menu.
 
-This is a framework demo, not a complete game mode. The point is to show
-that the three modules can be combined by a Mod without touching each other.
+OPEN THE MENU
+------------------------------------------------------------------------
+Type   !arena   in chat. Type it again, click a button, or wait 20 seconds to
+close it.
 
-Deployed with the Online gameinfo requirement of workshop addons.
+NPC COMBAT VALUES (this demo only)
+------------------------------------------------------------------------
+  NPC health        60
+  Bullet damage     45 (fixed)
+  Usually two hits to kill one NPC.
 
-Developers: https://github.com/Aknpa-Kacyraho/cs2-npc-framework
-Docs: docs/DEVELOPER.md, docs/MODULE_CONTRACT.md
+These numbers are the demo's configuration, not a framework rule.
+
+The fixed bullet damage is a limitation of cs_script: the bullet impact event
+does not carry weapon damage, so headshots, distance falloff and penetration
+are not modelled here. Real weapon damage would need CounterStrikeSharp.
+
+EXPERIMENTAL
+------------------------------------------------------------------------
+Not every path is verified yet. Known gaps:
+
+  - a human player killing an NPC through the full damage-to-death chain
+  - two players opening the HUD menu at the same time
+  - client key binding (pressing H to open the menu)
+  - environmental and player-versus-player damage
+  - long running stability (three rounds is the most tested)
+
+Which claims are verified, and on what evidence, is listed in
+docs/EVIDENCE_INDEX.md in the repository.
+
+DEVELOPERS
+------------------------------------------------------------------------
+https://github.com/Aknpa-Kacyraho/cs2-npc-framework
+
+  docs/DEVELOPER.md         build a Mod from scratch
+  docs/MODULE_CONTRACT.md   module boundaries and event ownership
+  docs/VERIFIED.md          raw in-game records
+  examples/                 one example per module, plus combined-demo
