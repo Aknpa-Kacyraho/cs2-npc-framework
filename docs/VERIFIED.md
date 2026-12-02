@@ -487,3 +487,20 @@ stuck=69  recovered=68  persistent=0  near=27 mid=30 far=12 blockedMoves=4
 
 **「订阅 → 从 Workshop 菜单选中 → 进入地图 → NPC 出现」这条链路在机制上是成立的。**
 仍然没有真人从头点一遍的录像证据，但引擎行为已经用 `execing maps/de_dust2.cfg` 确认。
+## 24. 伤害钩子（武器模块的地基）
+
+`Instance.OnModifyPlayerDamage` 返回 `{ damage }` 可以改实际结算的伤害。实测：
+
+```js
+Instance.OnModifyPlayerDamage((event) => ({ damage: event.damage * 2 }));
+```
+
+```text
+[npc] attack slot 0 dmg 12 hp 88    ← 基础 6，翻倍后 12
+```
+
+**能改**：`damage`、`damageTypes`、`damageFlags`（比如 `IGNORE_ARMOR`）、`abort`。
+**拿得到**：`player`（受害者）、`hitGroup`、`inflictor`（子弹的枪主）。
+
+这是 VScript 里唯一能改「武器造成多少伤害」的地方 —— `CSWeaponData` 的
+`GetDamage` 是只读的，没有对应的 `Set`。

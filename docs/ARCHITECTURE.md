@@ -1,5 +1,29 @@
 # 架构
 
+本文分两部分：**目标架构**（CS2 Mod Framework）和**当前实现**（NPC 模块 v1.x）。
+
+## 0. 目标架构
+
+```text
+CS2 Mod Framework
+├── Core Runtime     注册机制 / 配置 / 生命周期 / 事件分发 / 日志 / 错误处理
+├── NPC Module       实体绑定、行为注册、索敌移动攻击、生命周期
+├── Weapon Module    伤害钩子、武器事件、效果注册（未实现）
+└── Future Modules   技能、交互、……
+```
+
+**Framework** 提供运行时和 API，**Module** 是它的功能单元，**Mod** 是最终产物。
+玩家订阅的是 Mod，运行时随 Mod 一起分发。
+
+- 模块边界：[`MODULES.md`](MODULES.md)
+- 迁移计划：[`ROADMAP.md`](ROADMAP.md)
+- 兼容承诺：[`API-COMPATIBILITY.md`](API-COMPATIBILITY.md)
+
+**最重要的一条**：不要为了复用而提前抽象。NPC 是唯一经过实机验证的模块，
+此时提取通用注册系统属于过度设计。
+
+下面的内容全部是**当前实现**（NPC 模块）。
+
 ## 1. 启动链路
 
 ```text
@@ -12,7 +36,7 @@ cs2.exe -disable_workshop_command_filtering
 工坊 addon 挂载（Mounting addon）
         │
         ▼
-cfg/gamemode_custom_server.cfg
+cfg/maps/de_dust2.cfg          ← 订阅即玩走这条（菜单选中时执行）
         sv_cheats 1
         spawn_group_load <bootstrap_vmap>
         │
@@ -31,6 +55,10 @@ NPC 框架（本仓库）
 - 官方地图没有 `point_script`，所以必须靠 `spawn_group_load` 注入一个带 `point_script` 的 vmap。
 - `-disable_workshop_command_filtering` 是必需的；否则 `sv_cheats` 被过滤，`spawn_group_load` 失败。
 - 模型必须在 bootstrap vmap 里以 `prop_dynamic` 预置，否则 `SetModel` 会崩客户端。
+- **`cfg/maps/<map>.cfg` 是订阅即玩的入口**：玩家从工坊菜单选中 item 时，
+  游戏执行 `exec maps/<mapname>.cfg`，而不是 `gamemode_custom_server.cfg`。
+- `gamemode_custom_server.cfg` 只在命令行 `customgamemode` 启动时执行，
+  **不要**在里面写 `spawn_group_load`，否则两条路径都走时会出现两套 NPC。
 
 ## 2. 为什么没有 navmesh
 
@@ -158,7 +186,9 @@ npcSetup({
 - 没有客户端预测/插值，所以远处 NPC 的移动会有轻微跳变。
 - listen server 下 Host 即服务器；专用服务器未验证。
 
-## 7. 和 Dynamic Bomb 的关系
+## 9. 和 Dynamic Bomb 的关系
 
-`examples/dust2_supply` 是同一个 addon 里的“补给站 + 掩体”示例，走同样的 `customgamemode` 链路。
-NPC 框架和补给站可以共用同一个 bootstrap vmap，只是实体不同。
+`examples/dust2_supply` 已被移除。早期的「补给站 + 掩体」原型与本框架无关，
+相关代码和文档都不再维护。
+
+NPC 模块是从那个项目里长出来的，但两者现在没有共享代码。
