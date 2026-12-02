@@ -32,16 +32,56 @@
 
 ## 阶段三：Weapon 技术验证（WEAPON-001）
 
-在写任何武器功能之前，必须回答：
+**状态：三个问题都有答案，其中两个是限制。**
 
-| 问题 | 为什么要验 |
+在写任何武器功能之前必须回答的问题，都已经实测（见 `VERIFIED.md` 第 25 节）：
+
+| 问题 | 答案 |
 |---|---|
-| `event.inflictor` 能否稳定识别武器？ | attacker / inflictor / weapon 是三个不同的东西，不能假设相同 |
-| `OnModifyPlayerDamage` 覆盖哪些伤害路径？ | 玩家对玩家、BOT 对玩家、NPC 对玩家、环境伤害要逐一确认 |
-| 多个效果能否安全组合？ | 返回 `damage` 后是否重算、回调是否按注册顺序、`abort` 会不会影响其他系统 |
-| 返回 `damageFlags` 会不会覆盖别人改的标志？ | 多个来源同时改标志时的行为 |
+| `event.inflictor` 能否识别武器？ | **真实子弹可以**。`inflictor` 是开枪的玩家，`event.weapon.GetData().GetName()` 拿到 `weapon_hkp2000` 这类名字 |
+| `OnModifyPlayerDamage` 覆盖哪些伤害路径？ | **只覆盖真实子弹**。NPC 的 `TakeDamage` 是 `inflictor=worldent`、`weapon=none`、`hitGroup=-1` |
+| 多个效果能否安全组合？ | **不能靠多个回调**。注册两个 `OnModifyPlayerDamage` 只有第一个会触发 |
 
-**这些没通过之前，不承诺完整的伤害效果系统。**
+### 这三条对架构的硬约束
+
+**1. 效果链必须自己管**
+
+不能写成：
+
+```js
+weaponRegisterEffect("a", ...);   // 内部注册一个 OnModifyPlayerDamage
+weaponRegisterEffect("b", ...);   // 内部再注册一个 —— 永远不触发
+```
+
+必须做成「框架独占一个伤害钩子，内部按优先级跑所有效果」：
+
+```text
+游戏伤害事件
+    ↓
+一个钩子（框架独占）
+    ↓
+效果 A（priority 100）→ 效果 B（priority 50）→ 效果 C
+    ↓
+合并结果 → 返回
+```
+
+**2. 要明确每个效果看到的是哪一版伤害**
+
+第一个效果看到的是衰减后的原始伤害（33.36），后面的看到的是前一步的结果。
+API 必须写清楚这一点，否则效果组合的结果不可预测。
+
+**3. NPC 伤害不带武器信息**
+
+「NPC 用武器效果」需要给 `TakeDamage` 传 `inflictor`，但那会改击杀归属，
+属于单独的技术验证，不在 v1.5 范围。
+
+### 还没验的
+
+- 返回 `damageFlags` 会不会覆盖其他系统改的标志
+- 玩家对玩家、环境伤害（摔落）是否走同一条路径
+- `abort: true` 对其他伤害处理逻辑的影响
+
+**这三个没验完之前，不承诺完整的伤害效果系统。**
 
 ## 阶段四：Weapon Module v1.0
 
