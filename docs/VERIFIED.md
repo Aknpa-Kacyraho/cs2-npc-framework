@@ -912,3 +912,58 @@ stuck=69 recovered=68 persistent=1
 `examples/basic_npc/build.ps1` 把产物名从 `npcbasic.vjs_c` 改成
 `npc_bootstrap.vjs_c`，和 vmap 里 `point_script` 的 `cs_script` 对齐。
 之前名字不匹配，示例的脚本根本没加载。
+### 同类问题：工坊 item 的 addoninfo 和脚本
+
+修 `basic_npc` 时顺带审查了 5 个已发布的 NPC 工坊 item，发现两个更严重的问题：
+
+| 问题 | 影响 |
+|---|---|
+| 4 个 addoninfo.txt 是空 `{}` | 没有 `maps` 声明，工坊菜单无法确定地图 |
+| dust2 的 `dynamicbo.vjs_c` 只有 30KB（纯动态炸弹） | 不含 NPC，被测试覆盖了 64KB 的合体版本 |
+
+修复：
+
+```text
+dynamic_bomb         addoninfo 恢复 maps=["de_dust2"]
+                    脚本换成 64233 字节的 NPC + 动态炸弹版本
+dynamic_bomb_mirage  addoninfo 恢复 maps=["de_mirage"]
+dynamic_bomb_inferno addoninfo 恢复 maps=["de_inferno"]
+dynamic_bomb_office  addoninfo 恢复 maps=["cs_office"]
+dynamic_bomb_italy   addoninfo 恢复 maps=["cs_italy"]
+```
+
+dust2 实测：
+
+```text
+[InputService] execing maps/de_dust2.cfg
+[cs_script] [npc] agents 4/4
+[cs_script] [npc] behavior registered: aggressive
+[cs_script] [npc] installed
+[cs_script] [npc] scheduler started (0.25s)
+```
+
+### 新增检查器
+
+`scripts/check-examples.ps1`：
+
+```text
+Source   vmap 的 cs_script 引用
+Build    对应 .vjs_c 是否在 addon 里
+Package  addon/maps 是否有 .vpk
+Runtime  不检查，PASS 不等于实机验证
+```
+
+```text
+ok      basic_npc      scripts/vscripts/build/npc_bootstrap.vjs  (45 KB)
+ok      basic-hud      scripts/vscripts/build/huddemo.vjs        (25 KB)
+ok      basic-weapon   scripts/vscripts/build/weapondemo.vjs     (10 KB)
+ok      combined-demo  scripts/vscripts/build/arena.vjs          (80 KB)
+
+examples checked: 4, errors: 0, warnings: 2
+```
+
+`advanced-npc` 和 `hello-npc` 没有 maps 目录（纯代码示例），记 WARN。
+
+**这条检查的价值**：`basic_npc` 曾经「构建成功、addon 打包成功、文档有数据」，
+但 vmap 指向的脚本名和产物名不一致，游戏里根本没加载。
+BUILD CHECK PASS 不再被当成 RUNTIME VERIFIED。

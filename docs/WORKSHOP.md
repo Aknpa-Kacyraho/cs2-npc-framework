@@ -70,3 +70,19 @@ powershell -File scripts/package.ps1
 
 第三条会检查 5 个必需文件、cfg 无 BOM、cfg 含 `spawn_group_load`、
 addon gameinfo 含 `characters`。
+## 发布前检查清单
+
+```powershell
+node scripts/build.js
+powershell -File scripts/check-examples.ps1
+```
+
+`check-examples.ps1` 会检查每个示例的 vmap 引用、编译产物和打包结果。
+**它通过不代表游戏里能跑**，只说明三个文件层面的东西对得上。
+
+每个 item 必须确认：
+
+- `addoninfo.txt` 有 `maps = [ "<map>" ]`（空的 `{}` 会让工坊菜单找不到地图）
+- `cfg/maps/<map>.cfg` 有 `spawn_group_load`
+- `cfg/gamemode_custom_server.cfg` **不要**再写 `spawn_group_load`（会双加载）
+- 发布后启动一次，日志里能看到脚本自己的前缀（`[npc]` / `[arena]` / `[hud]`）
