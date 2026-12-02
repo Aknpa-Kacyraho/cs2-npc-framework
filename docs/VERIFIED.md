@@ -504,3 +504,43 @@ Instance.OnModifyPlayerDamage((event) => ({ damage: event.damage * 2 }));
 
 这是 VScript 里唯一能改「武器造成多少伤害」的地方 —— `CSWeaponData` 的
 `GetDamage` 是只读的，没有对应的 `Set`。
+## 25. WEAPON-001：伤害事件的覆盖范围
+
+`docs/ROADMAP.md` 里列的三个前置问题，前两个已经有答案。
+
+### 真实子弹：信息完整
+
+```text
+[w1b] dmg=33.36 hit=3 inf=player wpn=weapon_hkp2000 base=35
+[w1b] dmg=29.01 hit=2 inf=player wpn=weapon_hkp2000 base=35
+[w1b] dmg=20.06 hit=7 inf=player wpn=weapon_hkp2000 base=35
+[w1b] dmg=35.78 hit=3 inf=player wpn=weapon_glock base=30
+```
+
+| 字段 | 值 | 说明 |
+|---|---|---|
+| `event.damage` | 小数（33.36） | **距离衰减已经算进去**，不是基础值 |
+| `event.inflictor` | `player` | 开枪的人 |
+| `event.weapon` | `CSWeaponBase` | 能拿到 `GetData().GetName()` 和 `GetDamage()` |
+| `event.hitGroup` | 2/3/4/7 | 命中部位 |
+
+**所以武器模块可以按武器、按部位、按攻击者做效果。**
+
+### NPC 的 `TakeDamage`：没有武器信息
+
+```text
+[w1] dmg=5 hit=-1 inf=worldent wpn=none
+```
+
+NPC 用 `TakeDamage({ damage })` 打的伤害，`inflictor` 是 `worldent`、`weapon` 是 `none`、
+`hitGroup` 是 `-1`。
+
+**结论**：武器效果只对真实子弹生效，对 NPC 的 `TakeDamage` 无效。
+要做「NPC 打出武器效果」，得给 `TakeDamage` 传 `inflictor`，但这会改变击杀归属，
+需要单独验证（不在 v1.5 范围）。
+
+### 还没验的
+
+- 多个效果同时修改同一个伤害事件时的执行顺序
+- 返回 `damageFlags` 会不会覆盖其他系统改的标志
+- 玩家对玩家、环境伤害（摔落）是否走同一条路径
