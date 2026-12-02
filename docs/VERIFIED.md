@@ -382,3 +382,50 @@ MOVE_SUMMARY stuck=33 recovered=29 near=12 mid=16 far=5 blockedMoves=0
 - `recovered / stuck` 明显下降（比如低于 50%）
 - 同一个 slot 短时间内反复 stuck 且位置不变
 - `blockedMoves` 持续增长
+## 22. persistentStuck 复测（6 回合）
+
+上一节的数据不够下结论，评审要求加 `persistentStuck`（同一 NPC 连续 3 次 stuck 且位移 <32）
+并跑多回合。结果：
+
+```text
+stuck=8   recovered=8   persistent=0  near=1  mid=6  far=1  blockedMoves=0
+stuck=23  recovered=22  persistent=0  near=10 mid=12 far=1  blockedMoves=0
+stuck=46  recovered=45  persistent=0  near=21 mid=17 far=8  blockedMoves=0
+stuck=59  recovered=58  persistent=0  near=24 mid=24 far=11 blockedMoves=4
+stuck=69  recovered=68  persistent=0  near=27 mid=30 far=12 blockedMoves=4
+```
+
+累计 6 回合（4 NPC 持续追 10 个 BOT）：
+
+| 指标 | 值 |
+|---|---|
+| `stuck` | 69 |
+| `recovered` | 68（**98.5%**） |
+| `persistentStuck` | 1（只出现在最后一回合） |
+
+唯一一次：
+
+```text
+[npc] PERSISTENT_STUCK slot 2 at -488,1458
+```
+
+### 结论
+
+按评审的门槛：
+
+> 少量 persistentStuck，但能自行脱困 → 记录，暂不升级
+
+现在正是这一档：**6 回合 69 次卡住，98.5% 自己恢复，只有 1 次真正卡死在同一点**。
+
+**决定：v1.2 不引入 TraceLine 避障，也不调 `minSpacing`。**
+
+要重新评估，需要出现：
+
+- `recovered / stuck` 低于 50%
+- 同一回合多次 `PERSISTENT_STUCK`
+- `blockedMoves` 和 `stuck` 同步快速增长
+
+### 数据采集方法
+
+`persistentStuck` 需要"连续卡住"才会触发，玩家站着不动永远测不出来。
+必须用 `targetBots: true` 让 NPC 追会移动的目标，详见 `docs/TEST-PLAN.md`。

@@ -93,6 +93,31 @@ function npcMoveTowards(agent, goalPos, now, dt) {
         if (newDist <= 200) npcStats.stuckNear++;
         else if (newDist <= 800) npcStats.stuckMid++;
         else npcStats.stuckFar++;
+
+        // persistentStuck：同一 NPC 连续卡住、且期间几乎没有位移。
+        // 单次 stuck 多半是绕不过去；连续卡在同一处才说明真的走不动。
+        const self = npcSafeOrigin(agent.ent);
+        const moved = agent._stuckOrigin && self
+            ? npcDist(self, agent._stuckOrigin)
+            : 999;
+
+        if (!agent._stuckOrigin || moved > 32) {
+            agent._stuckOrigin = self ? { x: self.x, y: self.y, z: self.z } : null;
+            agent._stuckStreak = 1;
+        } else {
+            agent._stuckStreak = (agent._stuckStreak || 0) + 1;
+        }
+
+        if (agent._stuckStreak >= 3) {
+            npcStats.persistentStuck++;
+            agent._stuckStreak = 0;
+            agent._stuckOrigin = null;
+            npcLog(
+                "PERSISTENT_STUCK slot " + agent.slot +
+                " at " + Math.round(self ? self.x : 0) + "," + Math.round(self ? self.y : 0)
+            );
+        }
+
         agent.stuckUntil = now + npcConfig.stuckCooldown;
         agent.goal = null;
         agent.bestDist = 1e9;

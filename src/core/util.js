@@ -23,6 +23,7 @@ const npcStats = {
     stuckFar: 0,
     blockedMoves: 0,
     recovered: 0,
+    persistentStuck: 0,
 };
 
 let npcRuntime = NPC_RUNTIME.UNINITIALIZED;

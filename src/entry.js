@@ -130,6 +130,7 @@ function npcOnRoundEnd() {
     npcLog(
         "MOVE_SUMMARY stuck=" + npcStats.stuck +
         " recovered=" + npcStats.recovered +
+        " persistent=" + npcStats.persistentStuck +
         " near=" + npcStats.stuckNear +
         " mid=" + npcStats.stuckMid +
         " far=" + npcStats.stuckFar +
