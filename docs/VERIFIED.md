@@ -567,3 +567,36 @@ Instance.OnModifyPlayerDamage((e) => ({ damage: e.damage * 2 }));   // hookB
 **对武器模块的影响**：不能靠注册多个回调来做效果组合，必须自己在**一个**回调里
 按优先级依次执行所有 effect，再把结果合并返回。这是 `docs/ROADMAP.md` 里
 「Framework Event Adapter」那一层存在的原因。
+## 26. Weapon Module 效果链（实机）
+
+三个效果同时注册，验证优先级、匹配、异常隔离。
+
+```js
+weaponRegisterEffect("double_glock", { priority: 100, match: c => c.isWeapon("weapon_glock"), apply: c => ({ damage: c.damage * 2 }) });
+weaponRegisterEffect("bonus_glock",  { priority: 50,  match: c => c.isWeapon("weapon_glock"), apply: c => ({ damage: c.damage + 5 }) });
+weaponRegisterEffect("throws",       { priority: 10,  match: c => c.isWeapon("weapon_hkp2000"), apply: () => { throw new Error("intentional"); } });
+```
+
+实测：
+
+```text
+[weapon] dmg weapon_glock    27.54 -> 60.07    ← 27.54 × 2 + 5
+[weapon] dmg weapon_glock    34.45 -> 73.90
+[weapon] dmg weapon_sg556    29.03 -> 29.03    ← 不匹配，原样通过
+[weapon] dmg weapon_ak47     43.01 -> 43.01
+[weapon] effect 'throws' apply threw: Error: intentional
+[weapon] dmg weapon_hkp2000  36.64 -> 36.64    ← 异常被隔离，伤害不变
+```
+
+### 三条规范都成立
+
+| 规范 | 结果 |
+|---|---|
+| 优先级降序执行 | `×2`（100）先于 `+5`（50），结果是 `×2+5` |
+| 只对匹配武器生效 | glock 被改，sg556 / ak47 原样 |
+| 单个效果抛异常不影响其它 | `throws` 报错后，`hkp2000` 仍正常结算（伤害不变） |
+
+### 模块独立性
+
+`weapon_core.vjs` 单独构建 9.4KB，不依赖 `npc_core.vjs`。
+两个模块各自有 `weaponGetApiVersion()` / `npcGetApiVersion()`。
