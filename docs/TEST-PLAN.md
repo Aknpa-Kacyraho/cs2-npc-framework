@@ -52,7 +52,45 @@ cs2.exe -steam -insecure -console -condebug -worldwide
 - 如果改了 vmap：重跑 B1–B4、A6–A9
 - 如果改了 cfg：A10
 
-## D. 危险写法（每次提交前搜一遍）
+## D. 移动数据采集（做移动相关改动必读）
+
+**玩家站着不动是拿不到 `stuck` 数据的。** NPC 直线走过来就能打到，`MOVE_SUMMARY` 全是 0。
+
+要让数据有意义的办法：让 NPC 追会跑的目标。
+
+```js
+npcSetup({ slots: 4, targetBots: true });
+```
+
+服务器上通常有 BOT（`bot_quota` 默认 10），它们会移动、躲藏、占点，能压出真实的移动失败。
+
+跑一回合后看：
+
+```text
+[npc] MOVE_SUMMARY stuck=33 recovered=29 near=12 mid=16 far=5 blockedMoves=0
+```
+
+怎么读：
+
+| 现象 | 含义 | 该做什么 |
+|---|---|---|
+| `recovered / stuck` ≥ 80% | 短暂绕不过去，自己能缓过来 | 不用管 |
+| `recovered / stuck` < 50% | 真死锁 | 查具体 slot 的 `stuck` 日志 |
+| `near` 远大于 `mid`+`far` | 挤在目标身边互相推 | 调 `minSpacing`，考虑攻击位错开 |
+| `far` 远大于其它 | 目标不可达或航点异常 | 看 `toGoal` 是否远大于 200 |
+| `blockedMoves` 持续增长 | 间距约束是瓶颈 | 调小 `minSpacing` |
+
+单条 `stuck` 日志的读法：
+
+```text
+[npc] stuck slot 0 toTarget 468 toGoal 200 blocked 0
+```
+
+- `toTarget` — 离目标多远
+- `toGoal` — 离当前航点多远（正常应该 ≤ `waypointMax`，默认 200）
+- `blocked` — 累计被跳过的移动次数
+
+## E. 危险写法（每次提交前搜一遍）
 
 | 写法 | 后果 |
 |---|---|

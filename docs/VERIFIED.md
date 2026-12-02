@@ -344,3 +344,41 @@ powershell -File scripts/package.ps1
 打包前检查 5 项：addoninfo / gameinfo / cfg / vmap / 编译后的脚本，
 另外检查 cfg 无 BOM、cfg 含 `spawn_group_load` 和 `sv_cheats`、
 addon gameinfo 含 `characters`、脚本大小合理。
+## 21. 移动质量数据（第一次有真实数据）
+
+之前玩家站着不动，NPC 直线走过来就能打到，`stuck` 一直是 0，拿不到分布。
+改用 `targetBots: true` 让 NPC 追会跑会躲的 BOT，才有真实数据。
+
+单回合（约 100 秒，4 个 NPC 追 10 个 BOT）：
+
+```text
+MOVE_SUMMARY stuck=33 recovered=29 near=12 mid=16 far=5 blockedMoves=0
+```
+
+| 指标 | 值 | 解读 |
+|---|---|---|
+| `stuck` | 33 | 次数很多，但要看恢复率 |
+| `recovered` | 29 | **88% 的卡住能自己恢复** |
+| `near` | 12 | 卡住时离目标 ≤200 |
+| `mid` | 16 | 200–800 |
+| `far` | 5 | >800 |
+| `blockedMoves` | 0 | 间距约束从来不是瓶颈 |
+
+典型日志：
+
+```text
+[npc] stuck slot 3 toTarget 72  toGoal 97  blocked 0
+[npc] stuck slot 0 toTarget 468 toGoal 200 blocked 0
+[npc] stuck slot 1 toTarget 92  toGoal 20  blocked 0
+```
+
+`toGoal` 基本都在 200 以内（等于航点上限），说明航点生成正常，不是航点算法的问题。
+
+**结论**：卡住是「短暂绕不过去然后自己缓过来」，不是死锁。按评审定的门槛
+（偶发 + 能恢复 = 接受），**现在没有理由引入 TraceLine 局部避障**。
+
+需要避障的信号应该是：
+
+- `recovered / stuck` 明显下降（比如低于 50%）
+- 同一个 slot 短时间内反复 stuck 且位置不变
+- `blockedMoves` 持续增长
