@@ -17,13 +17,17 @@ MIT。
 
 **v1.5.0 是实验版（Experimental / Playable），不是稳定版。**
 
+当前状态：**FEATURE COMPLETE · PLAYER ACCEPTANCE PENDING**
+
+三个模块和六个示例都已完成，缺的是真人验收（见 [`docs/PLAYER_ACCEPTANCE.md`](docs/PLAYER_ACCEPTANCE.md)）。
+
 | 已验证 | 未验证 |
 |---|---|
 | 模块独立构建与加载 | 真人击杀 NPC 的完整链路 |
 | 三模块组合（arena） | 多人同时开 HUD 菜单 |
 | 模块故障隔离（20 断言） | 客户端按键绑定（按 H） |
-| HUD 显示 / 菜单 / 超时 | 环境伤害、玩家对玩家伤害 |
-| 第三方示例（third-party-min） | 长期稳定性（最多 3 回合） |
+| HUD 显示 / 菜单 / 超时 | Weapon 伤害显示（需要玩家实际受伤） |
+| 第三方示例（third-party-min） | 长期稳定性（10 回合加速回合） |
 
 完整清单见 [`docs/EVIDENCE_INDEX.md`](docs/EVIDENCE_INDEX.md)。
 每条结论都带证据、验证环境和覆盖范围 —— 没有证据的不写进「已验证」。

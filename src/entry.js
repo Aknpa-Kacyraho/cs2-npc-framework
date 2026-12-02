@@ -248,6 +248,21 @@ function npcPlaceAll() {
             a.ent.Teleport({ position: pos });
             npcLog("place slot " + a.slot + " at " +
                 Math.round(pos.x) + "," + Math.round(pos.y) + "," + Math.round(pos.z));
+
+            // 诊断：只在 debug 模式下算玩家距离，避免每回合刷屏。
+            // 三维距离和水平距离分开，坡道/二楼能看出是哪一种。
+            if (npcConfig.debug) {
+                const dx = pos.x - base.x;
+                const dy = pos.y - base.y;
+                const dz = pos.z - base.z;
+                const horiz = Math.sqrt(dx * dx + dy * dy);
+                const full = Math.sqrt(horiz * horiz + dz * dz);
+                npcLog("place dist slot " + a.slot +
+                    " player " + Math.round(base.x) + "," + Math.round(base.y) + "," + Math.round(base.z) +
+                    " horizontal " + Math.round(horiz) +
+                    " full " + Math.round(full) +
+                    " dz " + Math.round(dz));
+            }
         } catch (e) {
             npcLog("place failed slot " + a.slot + " " + String(e));
             continue;
