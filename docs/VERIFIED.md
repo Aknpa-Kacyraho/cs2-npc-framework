@@ -1028,3 +1028,61 @@ ReferenceError: npcExternalTicks is not defined
 
 RCON 地址不是固定的：本机实测监听在 VPN 网卡（`10.123.45.164:27015`），
 `127.0.0.1` 连不上。
+## 34. CD-06 / CD-10：菜单与连续回合
+
+### CD-06：聊天命令打开菜单
+
+RCON 执行 `say !arena`，HUD 的聊天处理器收到后打开菜单：
+
+```text
+[hud] chat player=slot 0 text='!arena'
+[hud] open arena slot 0 capture=true timeout=20s
+```
+
+截图确认菜单渲染：
+
+```text
+ARENA
+[RESTART] [CLOSE]
+```
+
+菜单显示在屏幕上方，两个按钮可点击（`hudOnClick` 已验证）。
+
+### CD-10：连续三回合
+
+```text
+[arena] round end, kills=0
+[arena] round start
+[arena] round end, kills=0
+[arena] round start
+[arena] round end, kills=0
+[arena] round start
+```
+
+三回合的 `round start` / `round end` 都正常触发，没有重复初始化，
+没有残留状态。
+
+### 修掉的一个误计
+
+第一版 CD-10 每回合都出现：
+
+```text
+[arena] round end, kills=0
+[arena] 4 npc down, survivors 0, kills 4
+```
+
+原因：`npcOnRoundEnd()` 一次性清理所有 NPC，`refreshStatus` 在下一拍
+看到 `alive 0 < lastAlive 4`，把它当成四次击杀。
+
+修法：
+
+```js
+Instance.OnRoundEnd(() => {
+    arena.state = "ended";
+    arena.lastAlive = 0;   // 清理不是击杀
+    npcOnRoundEnd();
+    ...
+});
+```
+
+并且 `refreshStatus` 只在 `state === "fighting"` 时累计击杀。

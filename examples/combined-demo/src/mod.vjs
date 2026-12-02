@@ -138,7 +138,10 @@ const arena = {
 
 function refreshStatus() {
     const alive = npcCountAlive();
-    if (alive < arena.lastAlive) {
+
+    // 只有战斗中的减少才算击杀。回合结束时 npcOnRoundEnd 会一次性清理所有 NPC，
+    // 那不是玩家杀的。
+    if (arena.state === "fighting" && alive < arena.lastAlive) {
         const killed = arena.lastAlive - alive;
         arena.kills += killed;
         Console.Log("[arena] " + killed + " npc down, survivors " + alive + ", kills " + arena.kills);
@@ -175,6 +178,8 @@ Instance.OnRoundStart(() => {
 });
 
 Instance.OnRoundEnd(() => {
+    arena.state = "ended";
+    arena.lastAlive = 0;
     npcOnRoundEnd();
     hudCloseAll(LAYOUT);
     hudVisible(LAYOUT, "hud", false);
