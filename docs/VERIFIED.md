@@ -705,4 +705,31 @@ hud.SetDialogVariableString("hud_line1", "line1", "players: 4");
 | H1-03 | 静态文本 | ✅ 标题渲染 |
 | H1-04 | 动态文本 | ✅ `players: 5`、`t=83s` 持续刷新 |
 | H1-05 | 与原生 UI 共存 | ✅ 回合结算面板出现时自动隐藏 |
-| H1-06 | 点击回调 | ⚠️ 代码已接，未做完整交互验收 |
+| H1-06 | 点击回调 | ✅ `click slot=0 button=btn_b` + `input capture off` |
+| H1-07 | 输入捕获 | ✅ `capture=true`（`IsInputCaptureEnabled` 回读） |
+| H1-08 | 菜单超时 | ✅ `open 15s` → `close` |
+| H1-09 | 回合结束释放 | ✅ `round end, capture released` |
+| H1-10 | BOT 隔离 | ✅ 修掉第一版 11 个 slot，变成 `slots=1` |
+| H1-11 | 聊天命令打开 | ✅ `chat player=slot 0 text='!framework_hud'` → `open main slot 0` |
+| H1-12 | 客户端绑键（按 H） | ⚠️ 本机 listen server 未成功，保持 Experimental |
+
+## 29. HUD 菜单交互（「按 H」的替代方案）
+HUD 从「回合开始自动抢鼠标 20 秒」改成「玩家主动打开」。
+
+实测证据：
+
+```text
+[hud] chat player=slot 0 text='!framework_hud'    ← OnPlayerChat 收到
+[hud] open main slot 0 capture=true               ← 面板显示 + 鼠标捕获
+[hud] close main slot 0                           ← 超时/点击关闭
+```
+
+三个硬约束：
+
+1. **cs_script 没有键盘事件 API**。按 H 只能靠 `ClientCommand` 绑键，
+   本机 listen server 的本地玩家上没成功，远程客户端无证据。
+   所以 v1 用聊天命令，绑键标 Experimental。
+2. **聊天命令无法静默**。玩家发的 `!framework_hud` 会出现在聊天栏，
+   引擎没有拦截口。接受这个副作用。
+3. **超时必须有**。玩家打开菜单后不知道怎么关，会以为游戏卡死。
+   默认 15 秒自动释放，所有关闭路径都走 `hudClose` 幂等释放。

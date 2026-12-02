@@ -30,6 +30,27 @@
 	font-size: 16px;
 }
 
+.HudButtons {
+	flow-children: right;
+	margin-top: 10px;
+}
+
+.HudButton {
+	width: 84px;
+	height: 34px;
+	margin-right: 8px;
+	background-color: #223355dd;
+	border: 1px solid #78a0ffcc;
+}
+
+.HudButton:hover {
+	background-color: #3355aadd;
+}
+
+.Hidden {
+	opacity: 0;
+}
+
 /* 回合结算/记分板出现时藏起来 */
 .HUD_WINPANEL_VISIBLE .HudBox,
 .HUD_SCOREBOARD_VISIBLE .HudBox,

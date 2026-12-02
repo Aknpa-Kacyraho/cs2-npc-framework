@@ -1,7 +1,12 @@
-// examples/basic-hud — 用 hud_core.vjs 驱动一个自定义 HUD
+// examples/basic-hud — 用 hud_core.vjs 驱动一个自定义 HUD 菜单
 //
 // 地图里必须有 custom_hud_layout 实体（make_vmap.py 负责），
 // 它的 layout 属性指向 panorama/layout/custom_game/npc_hud.vxml。
+//
+// 打开方式（Stable）：聊天栏输入 !framework_hud
+//   - 再输一次关闭
+//   - 点击任意按钮关闭
+//   - 15 秒没操作自动关闭
 //
 // 能力边界（官方文档）：
 //   布局只能有 Panel / Label / Image / Button
@@ -9,6 +14,8 @@
 //   没有客户端脚本、没有事件绑定，只能由服务器改类名和文本
 
 const HUD_LAYOUT = "main";
+const MENU_COMMAND = "!framework_hud";
+const MENU_TIMEOUT = 15;
 
 hudRegisterLayout(HUD_LAYOUT, {
     entity: "npc_hud_controller",
@@ -21,10 +28,24 @@ hudRegisterLayout(HUD_LAYOUT, {
     },
 });
 
+// 菜单默认是关的：先把面板藏起来。
+hudVisible(HUD_LAYOUT, "box", false);
+
+// 聊天命令入口（Stable）
+hudToggleOnChat({
+    command: MENU_COMMAND,
+    layout: HUD_LAYOUT,
+    panel: "box",
+    timeout: MENU_TIMEOUT,
+});
+
 let nextUpdate = 0;
 
 function onThink() {
     const now = Instance.GetGameTime();
+
+    // 超时关闭由调用方驱动，模块不抢 tick。
+    hudTick();
 
     if (now >= nextUpdate) {
         nextUpdate = now + 2;
@@ -50,18 +71,44 @@ function onThink() {
 Instance.OnActivate(() => {
     Console.Log("[demo] hud module ready, api " + hudGetApiVersion());
     hudInstall();
+    Instance.ServerCommand("say [hud] type " + MENU_COMMAND + " to open the menu");
     Instance.SetNextThink(Instance.GetGameTime() + 0.25);
 });
 
 Instance.SetThink(onThink);
 
+// 点击任意按钮就关闭菜单。
+hudOnClick((event) => {
+    let slot = -1;
+    try {
+        if (event.player) slot = event.player.GetPlayerSlot();
+    } catch (e) { }
+    if (slot < 0) return;
+
+    Console.Log("[demo] click slot=" + slot + " button=" + event.buttonId);
+    hudClose(HUD_LAYOUT, slot);
+});
+
 // ---- 期望 ----
 //
-// 屏幕上方出现一个半透明框：
+// 1. 进游戏后聊天里出现提示
+// 2. 输入 !framework_hud，屏幕上方出现面板：
 //
-//   NPC FRAMEWORK
-//   players: 4
-//   t=42s
+//      NPC FRAMEWORK
+//      players: 7
+//      t=66s
+//      [A] [B]
+//
+//    此时鼠标可用
+// 3. 点 A 或 B，日志出现：
+//
+//      [demo] click slot=0 button=btn_b
+//      [hud] close main slot 0
+//
+//    面板关闭、鼠标还给游戏
+// 4. 或者等 15 秒，日志出现：
+//
+//      [hud] menu timeout, closing main slot 0
 //
 // 如果什么都没有，按顺序检查：
 //   1. 地图里有没有 custom_hud_layout 实体（make_vmap.py 负责）

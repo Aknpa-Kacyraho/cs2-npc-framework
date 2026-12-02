@@ -38,6 +38,7 @@ const MODULES = [
         apiKey: "NPC_API_VERSION",
         required: ["npcSetup", "npcInstall", "npcOnRoundStart", "npcOnRoundEnd", "npcStatus"],
         forbidden: ["Instance.GetTime(", "QueueAfterThinks(npcAfterThinks)"],
+        foreign: ["weaponRegisterEffect", "hudRegisterLayout"],
     },
     {
         id: "weapon",
@@ -52,6 +53,7 @@ const MODULES = [
         apiKey: "WEAPON_API_VERSION",
         required: ["weaponRegisterEffect", "weaponSetup", "weaponInstall", "weaponStatus"],
         forbidden: ["Instance.GetTime("],
+        foreign: ["npcSetup", "hudRegisterLayout"],
     },
     {
         id: "hud",
@@ -66,6 +68,7 @@ const MODULES = [
         apiKey: "HUD_API_VERSION",
         required: ["hudRegisterLayout", "hudText", "hudVisible", "hudOnClick", "hudStatusText"],
         forbidden: ["Instance.GetTime("],
+        foreign: ["npcSetup", "weaponRegisterEffect"],
     },
 ];
 
@@ -146,6 +149,9 @@ function buildModule(mod) {
     }
     for (const bad of mod.forbidden) {
         if (written.includes(bad)) fail(mod.id + ": output contains " + bad);
+    }
+    for (const other of (mod.foreign || [])) {
+        if (written.includes(other)) fail(mod.id + ": output references another module (" + other + ")");
     }
 
     // 语法检查：去掉运行时 import 后用 Function 解析。

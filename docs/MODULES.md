@@ -65,8 +65,9 @@ Mod              最终产物，玩家订阅
 |---|---|
 | Panel / Label / Image / Button 自定义面板 | 改原生 HUD（血量、金钱、雷达） |
 | 服务器驱动文本、class 切换 | 客户端脚本、事件绑定 |
-| 点击回调 + 输入捕获 | flexbox / 自由布局 / 动画 |
-| 和原生 UI 状态联动（`HUD_WINPANEL_VISIBLE` 等） | 运行时改图片（未验证） |
+| 聊天命令打开菜单 + 点击关闭 | flexbox / 自由布局 / 动画 |
+| 超时 / 回合结束 / 断线自动释放输入 | 运行时改图片（未验证） |
+| 和原生 UI 状态联动（`HUD_WINPANEL_VISIBLE` 等） | 按 H 直接打开（绑键未验证） |
 
 **三个必要条件**：`.vxml` 源 + `custom_hud_layout` 实体 + 打包规则放行 panorama。
 缺一个就只看到空白。

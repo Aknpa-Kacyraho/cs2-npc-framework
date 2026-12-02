@@ -83,7 +83,13 @@ function hudResolveEntity(layout) {
 
     const found = Instance.FindEntitiesByName(layout.entityName);
     if (!found || found.length === 0) {
-        hudDebug("layout entity not found: " + layout.entityName);
+        // 只警告一次：没挂到实体是常见情况（地图没放 custom_hud_layout），
+        // 每次写入都刷屏反而看不到别的日志。
+        if (!layout.attachWarned) {
+            layout.attachWarned = true;
+            hudLog("layout entity not found: " + layout.entityName +
+                " (does the map contain a custom_hud_layout with that targetname?)");
+        }
         return null;
     }
 
@@ -91,6 +97,7 @@ function hudResolveEntity(layout) {
     if (!entity || !entity.IsValid()) return null;
 
     layout.entity = entity;
+    layout.attachWarned = false;
     hudLog("layout attached: " + layout.name + " (" + layout.entityName + ")");
     return entity;
 }

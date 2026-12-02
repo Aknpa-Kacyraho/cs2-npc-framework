@@ -1,11 +1,13 @@
 # Basic HUD — HUD 模块示例
 
-用 `hud_core.vjs` 在屏幕上放一个面板，显示存活人数和游戏时间。
+用 `hud_core.vjs` 在屏幕上放一个面板，显示存活人数和时间，
+并且可以**按聊天命令打开一个带按钮的菜单**。
 
 ```text
 NPC FRAMEWORK
 players: 5
 t=83s
+[A] [B]
 ```
 
 ## 为什么不能只放一个 xml 文件
@@ -24,7 +26,7 @@ HUD 要显示，三件事必须同时成立，缺一个就只看到空白、而�
 powershell -File examples/basic-hud/build.ps1
 ```
 
-产出 `examples/basic-hud/addon/`（约 20KB）：
+产出 `examples/basic-hud/addon/`（约 25KB）：
 
 ```text
 addon/
@@ -40,7 +42,19 @@ addon/
 └── scripts/vscripts/build/huddemo.vjs_c
 ```
 
-`.xml` / `.css` 源文件一起带上不是必须的，留着方便排查。
+## 打开菜单
+
+**聊天栏输入 `!framework_hud`**（再输一次关闭）。
+
+为什么不是按 H：cs_script 没有键盘事件 API，`ClientCommand` 绑键在本机
+listen server 上没验证成功。聊天命令是唯一可靠的入口，代价是聊天栏
+会出现这条命令。
+
+菜单打开后：
+
+- 点击 A / B 关闭
+- 或者等 15 秒自动关闭
+- 回合结束也会关闭
 
 ## 布局
 
@@ -57,6 +71,10 @@ addon/
 			<Label id="hud_title" text="NPC FRAMEWORK" />
 			<Label id="hud_line1" text="{s:line1}" />
 			<Label id="hud_line2" text="{s:line2}" />
+			<Panel class="HudButtons">
+				<Button id="btn_a" class="HudButton"><Label text="A" /></Button>
+				<Button id="btn_b" class="HudButton"><Label text="B" /></Button>
+			</Panel>
 		</Panel>
 	</Panel>
 </root>
@@ -77,26 +95,38 @@ hudRegisterLayout("main", {
     panels: { box: "hud_box" },
 });
 
-hudTexts("main", {
-    line1: "players: " + alive,
-    line2: "t=" + Math.floor(now) + "s",
+hudVisible("main", "box", false);          // 默认隐藏
+
+hudToggleOnChat({                          // 聊天命令打开/关闭
+    command: "!framework_hud",
+    layout: "main",
+    panel: "box",
+    timeout: 15,
+});
+
+hudOnClick((e) => {                        // 点按钮关闭
+    hudClose("main", e.player.GetPlayerSlot());
 });
 ```
 
-`fields` 和 `panels` 是逻辑名到布局 id 的映射。布局改了 id，只改注册这一处。
-
-## 自己做 UI
+`hudTick()` 必须在自己的 think 里调，超时才会生效：
 
 ```js
-// 显隐（CSS 里写 .Hidden { opacity: 0 }）
-hudVisible("main", "box", false);
+Instance.SetThink(() => {
+    hudTick();
+    Instance.SetNextThink(Instance.GetGameTime() + 0.25);
+});
+```
 
-// 高亮
-hudClass("main", "box", "Warning", true);
+## 实测日志
 
-// 点击
-hudOnClick((e) => Console.Log("clicked " + e.buttonId));
-hudInputCapture("main", playerSlot, true);   // 打开鼠标
+```text
+[hud] layout attached: main (npc_hud_controller)
+[hud] chat toggle: '!framework_hud' -> main
+[hud] chat player=slot 0 text='!framework_hud'
+[hud] open main slot 0 capture=true
+[demo] click slot=0 button=btn_b
+[hud] close main slot 0
 ```
 
 ## 调试清单
@@ -110,5 +140,6 @@ hudInputCapture("main", playerSlot, true);   // 打开鼠标
 | 打包规则放行了吗 | `vpk_list.py <dir.vpk> panorama/` 有没有输出 |
 | 面板被盖住了吗 | 换成大红底 `background-color: #ff0000` 试 |
 | tick 在跑吗 | 回调里必须重新 `Instance.SetNextThink(...)` |
+| 玩家是不是死了 | 观战状态下面板不渲染 |
 
 详细说明见 [`docs/HUD.md`](../../docs/HUD.md)。

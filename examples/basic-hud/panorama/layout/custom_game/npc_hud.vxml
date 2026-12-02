@@ -8,6 +8,14 @@
 			<Label id="hud_title" text="NPC FRAMEWORK" />
 			<Label id="hud_line1" text="{s:line1}" />
 			<Label id="hud_line2" text="{s:line2}" />
+			<Panel class="HudButtons">
+				<Button id="btn_a" class="HudButton">
+					<Label text="A" />
+				</Button>
+				<Button id="btn_b" class="HudButton">
+					<Label text="B" />
+				</Button>
+			</Panel>
 		</Panel>
 	</Panel>
 </root>

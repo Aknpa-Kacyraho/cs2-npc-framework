@@ -1,0 +1,192 @@
+# 模块契约
+
+三个模块（NPC / Weapon / HUD）对外的公共约定。
+接入框架的 Mod 只需要遵守这几条，不需要读每个模块的实现。
+
+## 1. 模块清单
+
+| 模块 | 产物 | 状态 | 稳定 API |
+|---|---|---|---|
+| NPC | `dist/npc_core.vjs` 41KB | 已发布 v1.4.1 | 全部 |
+| Weapon | `dist/weapon_core.vjs` 9KB | 实验 | 见下 |
+| HUD | `dist/hud_core.vjs` 10KB | 实验 | 见下 |
+
+**「实验」的含义**：接口会出现不兼容变更，变更时提升 API 版本号。
+不是「不能用」，是「不要假设它永远长这样」。
+
+### Weapon 的稳定度
+
+| API | 稳定度 |
+|---|---|
+| `weaponRegisterEffect` / `weaponUnregisterEffect` | Stable |
+| `weaponSetup` / `weaponGetApiVersion` / `weaponRequireApi` | Stable |
+| `ctx.damage` / `ctx.originalDamage` / `ctx.isWeapon` | Stable |
+| `match` / `apply` / `priority` 语义 | Stable |
+| `damageFlags` / `abort` | 不支持（见 `WEAPON.md`） |
+
+### HUD 的稳定度
+
+| API | 稳定度 |
+|---|---|
+| `hudRegisterLayout` / `hudText` / `hudTexts` | Stable |
+| `hudVisible` / `hudClass` | Stable |
+| `hudOpen` / `hudClose` / `hudTick` | Stable |
+| `hudToggleOnChat` | Stable（聊天命令入口） |
+| `hudOnClick` / `hudInputCapture` | Stable（单客户端验证；多客户端隔离未验证） |
+| `hudRefresh` / `hudStatusText` / `hudRequireApi` | Stable |
+| `hudBindKeyExperimental` | Experimental |
+
+**v1 承诺的是「显示 + 主动打开的菜单」，不是「按 H 开菜单」。**
+`ClientCommand` 绑键在本机 listen server 上未验证成功，
+远程客户端没有证据，所以只作为 Experimental 提供。
+
+默认行为：**不自动抢鼠标**。菜单只在玩家主动打开时捕获输入，
+关闭 / 点击 / 超时 / 断线 / 回合结束都会释放。
+
+## 2. 装配幂等
+
+每个模块都有安装入口，重复调用不会翻倍注册：
+
+| 模块 | 入口 | 行为 |
+|---|---|---|
+| NPC | `npcInstall()` / `npcSetup(config)` | 重复调用只重新应用配置 |
+| Weapon | `weaponInstall()` / `weaponSetup(config)` | 重复调用直接返回 |
+| HUD | `hudInstall()` | 重复调用直接返回 |
+
+不调用安装入口时，模块自己注册的事件不会生效。
+HUD 的 `hudOnClick` 会按需注册事件，不依赖 `hudInstall`。
+
+## 3. API 版本
+
+三个模块各自有独立的 API 版本，**不共享**：
+
+```js
+npcGetApiVersion();      // 1
+weaponGetApiVersion();   // 1
+hudGetApiVersion();      // 1
+
+npcRequireApi(1);        // true / false
+weaponRequireApi(1);
+hudRequireApi(1);
+```
+
+规则：
+
+- API 版本只在**不兼容变更**时 +1
+- 新增可选字段 / 新增函数不 +1
+- 检查放在 `Setup` **之前**，避免模块已经创建对象才发现不兼容
+- `RequireApi` 版本不足时返回 `false` 并打日志，不抛异常
+
+## 4. 注册与覆盖
+
+三个模块的注册函数行为一致：
+
+```text
+同名后注册覆盖先注册 → 打日志 → 返回 true
+非法参数（空名、非函数、非对象）→ 打日志 → 返回 false
+```
+
+| 模块 | 注册函数 | 覆盖语义 |
+|---|---|---|
+| NPC | `npcRegisterBehavior(name, fn)` | 后注册赢 |
+| Weapon | `weaponRegisterEffect(name, effect)` | 后注册赢 |
+| HUD | `hudRegisterLayout(name, spec)` | 后注册赢 |
+
+**不做「累积注册」**：同名两次注册不会变成两个实例。
+需要组合时用不同名字 + 优先级（Weapon）或自己组合。
+
+## 5. 错误隔离
+
+```text
+模块内部回调抛异常 → 捕获 → 记日志 → 继续下一个回调 / 继续游戏逻辑
+```
+
+已经验证过的：
+
+| 场景 | 行为 |
+|---|---|
+| Weapon 的 `apply` 抛异常 | 跳过该效果，其它效果和伤害结算正常 |
+| Weapon 的 `match` 抛异常 | 当作不匹配 |
+| HUD 的点击回调抛异常 | 记日志，其它回调继续 |
+| NPC 的行为函数抛异常 | 记日志，该 agent 本 tick 跳过 |
+
+对外的注册 / 查询函数**不抛异常**，用返回值和日志表达失败。
+唯一会抛的是调用方自己传进来又自己调用的函数。
+
+## 6. 日志
+
+统一前缀，方便过滤和排查：
+
+```text
+[npc] ...        NPC 模块
+[weapon] ...     Weapon 模块
+[hud] ...        HUD 模块
+```
+
+格式：`<前缀> <操作> <原因>`
+
+```text
+[weapon] effect 'throws' apply threw: Error: intentional
+[hud] text main.line1 failed: ...
+[npc] API too old: core=1 required=2
+```
+
+## 7. 独立构建
+
+**产物是单文件**，`cs_script` 没有模块加载器。
+每个模块的产物不能包含其他模块的任何符号。
+
+构建脚本强制检查：
+
+```text
+dist/npc_core.vjs     不能出现 weaponRegisterEffect / hudRegisterLayout
+dist/weapon_core.vjs  不能出现 npcSetup / hudRegisterLayout
+dist/hud_core.vjs     不能出现 npcSetup / weaponRegisterEffect
+```
+
+运行时同样成立：加载其中一个模块，不需要其他模块存在。
+这一点在 `examples/basic-weapon` 和 `examples/basic-hud` 各自独立跑通过。
+
+## 8. 不做什么
+
+明确不提供的，避免以后反复讨论：
+
+| 不做 | 原因 |
+|---|---|
+| `npcHudBind()` / `weaponHudBind()` 之类跨模块绑定 | 预设业务组合会锁死 UI 自由 |
+| 全局模块注册中心 / 依赖注入 | 三个模块而已，收益小于复杂度 |
+| 统一配置系统 | 每个模块的配置形状不同，强行统一会互相牵制 |
+| 自动刷新 HUD | 刷新时机属于 Mod 的业务逻辑 |
+| HUD 视觉模板 | 框架只提供运行时，布局由 Mod 自己写 |
+
+## 9. 自查清单
+
+接入前逐条确认：
+
+- [ ] 只引入一个模块，Mod 能独立运行
+- [ ] 重复调用 `Setup`，实体和事件没有翻倍
+- [ ] 注册函数传非法参数，返回 `false` 而不是抛异常
+- [ ] 自己写的回调抛异常，游戏没有崩、其它效果照常
+- [ ] 日志能按前缀区分来源
+- [ ] 需要 HUD 时，布局文件、地图实体、打包规则三件事都做了
+- [ ] 没有依赖「模块 A 一定存在」的隐式假设
+
+## 10. 三个模块的组合方式
+
+```text
+        Mod / Game Mode
+        业务逻辑 + 胶水
+         /     |      \
+      NPC   Weapon    HUD
+     行为    效果     显示
+```
+
+组合是 Mod 的责任，框架只提供能力：
+
+```js
+// 这是 Mod 层代码，不是框架内置
+const alive = npcCountAlive();
+hudText("main", "line1", "agents: " + alive);
+```
+
+示例见 `examples/combined-demo/`。

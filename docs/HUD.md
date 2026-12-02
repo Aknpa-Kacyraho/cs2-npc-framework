@@ -106,22 +106,97 @@ CSS：
 
 **不要用 `display: none`**，Panorama 会把它丢掉。用 `opacity`。
 
+## 打开菜单：按 H 还是聊天命令
+
+**v1 的默认交互是「玩家主动打开」，不再自动抢鼠标。**
+
+cs_script 没有键盘事件 API，所以「按 H」只能绕道：
+
+| 方案 | 状态 | 说明 |
+|---|---|---|
+| 聊天命令 `!framework_hud` | ✅ Stable | 依赖 `OnPlayerChat`，实测可用 |
+| 客户端 bind + 按键 | ⚠️ Experimental | 依赖 `Instance.ClientCommand`，本机 listen server 未验证成功 |
+| 地图触发器 | — | 由地图自己决定，框架不提供 |
+
+聊天命令的代价：聊天栏会出现这条命令（玩家自己发的）。无法静默，引擎没给拦截口。
+
+```js
+hudToggleOnChat({
+    command: "!framework_hud",   // 精确匹配，!framework_hudX 不会触发
+    layout: "main",
+    panel: "box",
+    timeout: 15,                 // 超时自动关闭
+});
+```
+
+命令名带 `!` 前缀和框架命名空间，避免和地图/插件的聊天命令撞车。
+
+### 菜单的完整生命周期
+
+```text
+CLOSED
+  └─ 玩家输入命令 / 点击 → OPEN（显示面板 + 捕获鼠标）
+
+OPEN
+  ├─ 点击任意按钮     → CLOSED
+  ├─ 再次输入命令     → CLOSED
+  ├─ 超时（默认 15s） → CLOSED
+  ├─ 玩家断线         → CLOSED
+  └─ 回合结束         → CLOSED
+```
+
+所有关闭路径都走 `hudClose`，幂等释放输入捕获。
+超时检查需要调用方在自己的 think 里调 `hudTick()` —— 模块不抢 tick 所有权。
+
+```js
+Instance.SetThink(() => {
+    hudTick();                          // 处理超时
+    Instance.SetNextThink(Instance.GetGameTime() + 0.25);
+});
+```
+
+### 三层职责
+
+| 层 | 职责 | 稳定度 |
+|---|---|---|
+| HUD Renderer | `hudText` / `hudTexts` / `hudClass` 显示 | Stable |
+| HUD Input | `hudOpen` / `hudClose` / `hudVisible` 捕获与释放 | Stable |
+| HUD Activation | `hudToggleOnChat` / `hudBindKeyExperimental` 怎么打开 | 前者 Stable，后者 Experimental |
+
+`hudOpen(layout, playerSlot, panel)` 是唯一入口。
+不管玩家是通过聊天、键盘还是地图触发器打开的，最后都调它 ——
+以后找到可靠的键盘方案，HUD 核心不用改。
+
 ## 点击
 
 ```js
 hudOnClick((e) => {
     Console.Log("clicked " + e.buttonId);
+    hudClose("main", e.player.GetPlayerSlot());   // 点完关掉
 });
-```
-
-要真正能点，还需要给玩家打开输入捕获：
-
-```js
-hudInputCapture("main", playerSlot, true);   // 关掉时传 false
 ```
 
 模块内部只注册一次 `OnCustomHudClicked`，再转发给所有回调 ——
 和伤害钩子一样，同一个事件注册多个回调只有第一个会跑。
+
+实测日志：
+
+```text
+[demo] click slot=0 button=btn_b
+[hud] close main slot 0
+```
+
+### 实验性：客户端绑键
+
+```js
+hudBindKeyExperimental(playerSlot, "h", "!framework_hud");
+```
+
+它会发 `Instance.ClientCommand(slot, 'bind h "say !framework_hud"')`。
+
+**未验证**：本机 listen server 的本地玩家上，`ClientCommand` 没有产生预期的聊天事件。
+可能是 host 玩家的特例，也可能 `ClientCommand` 有白名单。
+远程客户端（真实工坊场景）没有证据。不要依赖它。
 
 ## 布局写法（Panorama 不是网页）
 
@@ -143,6 +218,10 @@ hudInputCapture("main", playerSlot, true);   // 关掉时传 false
 | `{s:name}` 设在父 Panel | 文本一直是空 | 设在 Label 自己的 id 上 |
 | `horizontal-align` 不生效 | 面板总是贴左上角 | 根容器没有可用宽高，改用 `position` 固定坐标 |
 | `SetThink` 后不排 `SetNextThink` | tick 只跑一次，文本不更新 | 回调里重新 `SetNextThink` |
+| 全局 `Hidden` + per-player `false` | 面板仍然不显示 | 打开时同时设全局 class（`hudOpen` 已这么做） |
+| 玩家死亡/观战中 | 面板不渲染 | 正常行为，测试时确保存活 |
+| `SetDialogVariableString` 变量名写错 | 静默失败，文本为空 | 变量名必须和 `{s:name}` 一致 |
+| `ClientCommand` 绑键 | 本机 listen server 无效果 | 已知限制，不要依赖 |
 
 ## 游戏自带的状态类
 
@@ -168,7 +247,11 @@ hudInputCapture("main", playerSlot, true);   // 关掉时传 false
 | Label `text`（`{s:name}`） | ✅ |
 | Image `src` | ⚠️ 静态可用，运行时改图未验证 |
 | 服务器改文本 / class | ✅ |
-| 点击回调 | ⚠️ 需要 `SetInputCaptureEnabled`，未做完整交互验收 |
+| 聊天命令打开菜单 | ✅ Stable |
+| 菜单超时 / 回合结束 / 断线释放 | ✅ |
+| 点击回调 + 输入捕获 | ✅ 单客户端验证；多客户端隔离未验证 |
+| 客户端绑键（按 H） | ⚠️ Experimental，本机未验证成功 |
+| 阻止聊天命令广播 | ❌ 引擎没提供 |
 | 客户端脚本 / 动画 / 布局重排 | ❌ 不支持 |
 | 改原生 HUD | ❌ 不支持 |
 
@@ -177,20 +260,21 @@ hudInputCapture("main", playerSlot, true);   // 关掉时传 false
 **没有代码依赖**：
 
 ```text
-dist/hud_core.vjs       9.1KB   不引用 npc_ / weapon_ 任何符号
+dist/hud_core.vjs       18KB   不引用 npc_ / weapon_ 任何符号
 dist/npc_core.vjs       41KB
 dist/weapon_core.vjs    9KB
 ```
 
 可以单独用，也可以和 NPC 一起用（NPC 打状态，HUD 显示）。
-HUD 只碰 `OnCustomHudClicked`，NPC 碰 `OnBulletImpact` / `OnRoundStart` 等，不冲突。
+HUD 注册 `OnCustomHudClicked` / `OnPlayerChat` / `OnRoundEnd` / `OnPlayerDisconnect`，
+都是「单回调」语义 —— 同时加载多个模块时，由 Mod 自己转发事件。
 
 ## 示例
 
 ```text
 examples/basic-hud/
 ├── src/demo.vjs                用 hud_core 显示存活人数和时间
-├── panorama/.../npc_hud.vxml   布局
+├── panorama/.../npc_hud.vxml   布局（含 A/B 两个按钮）
 ├── panorama/.../npc_hud.css    样式
 ├── make_vmap.py                生成带 custom_hud_layout 实体的 vmap
 └── build.ps1                   编译脚本 + 布局 + 地图

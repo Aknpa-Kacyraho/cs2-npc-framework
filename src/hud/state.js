@@ -11,6 +11,8 @@ const HUD_DEFAULTS = {
     debug: false,
     // hudVisible 默认使用的 class 名；CSS 里要写 .Hidden { opacity: 0 }
     hiddenClass: "Hidden",
+    // 菜单打开后多久自动关闭（秒），防止玩家以为游戏卡死
+    openTimeout: 15,
 };
 
 const hudConfig = Object.assign({}, HUD_DEFAULTS);
@@ -26,10 +28,18 @@ const hudConfig = Object.assign({}, HUD_DEFAULTS);
 // }
 const hudLayouts = {};
 
+// layout -> { slot -> { until, panel } }
+// 每个玩家独立记录，避免一个人开菜单影响别人。
+const hudSessions = {};
+
 // 点击回调：由 hudInstall 统一注册一次 OnCustomHudClicked 后转发。
 // 实测同一事件注册多个回调只有第一个生效，所以必须自己分发。
 const hudClickHandlers = [];
 
+// 聊天命令配置：{ command, layout, panel, timeout }
+let hudChatToggle = null;
+
 let hudInstalled = false;
 let hudClickHooked = false;
+let hudChatHooked = false;
 let hudLogBudget = 20;
