@@ -25,7 +25,7 @@ if (-not (Test-Path $addon)) {
 $required = @(
     "addoninfo.txt",
     "gameinfo.gi",
-    "cfg\gamemode_custom_server.cfg",
+    "cfg\maps\de_dust2.cfg",
     "maps\npc_bootstrap.vpk",
     "scripts\vscripts\build\npcbasic.vjs_c"
 )
@@ -39,11 +39,11 @@ if ($missing.Count -gt 0) {
 }
 
 # --- sanity checks -----------------------------------------------------
-$cfg = Get-Content (Join-Path $addon "cfg\gamemode_custom_server.cfg") -Raw
+$cfg = Get-Content (Join-Path $addon "cfg\maps\de_dust2.cfg") -Raw
 if ($cfg -notmatch "spawn_group_load") { throw "cfg has no spawn_group_load" }
 if ($cfg -notmatch "sv_cheats") { throw "cfg has no sv_cheats" }
 
-$cfgBytes = [IO.File]::ReadAllBytes((Join-Path $addon "cfg\gamemode_custom_server.cfg"))
+$cfgBytes = [IO.File]::ReadAllBytes((Join-Path $addon "cfg\maps\de_dust2.cfg"))
 if ($cfgBytes.Length -ge 3 -and $cfgBytes[0] -eq 0xEF -and $cfgBytes[1] -eq 0xBB -and $cfgBytes[2] -eq 0xBF) {
     throw "cfg has a UTF-8 BOM; workshop commands will silently fail"
 }
