@@ -7,7 +7,7 @@
 
 | 模块 | 产物 | 状态 | 稳定 API |
 |---|---|---|---|
-| NPC | `dist/npc_core.vjs` 41KB | 已发布 v1.4.1 | 全部 |
+| NPC | `dist/npc_core.vjs` 47KB | 已发布 v1.5.0 | 全部 |
 | Weapon | `dist/weapon_core.vjs` 9KB | 实验 | 见下 |
 | HUD | `dist/hud_core.vjs` 10KB | 实验 | 见下 |
 

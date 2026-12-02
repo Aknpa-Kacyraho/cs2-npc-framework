@@ -132,9 +132,9 @@ powershell -File examples/basic_npc/build.ps1   # 生成可运行 addon
 
 **玩家 / Workshop 作者**（只想用）：
 
-下载 `basic_npc-v1.0.0.zip`，解压到 `<cs2>/content/csgo_addons/`，按 `docs/INSTALL.md` 启动。
+下载 `basic_npc-v1.5.0.zip`，解压到 `<cs2>/content/csgo_addons/`，按 `docs/INSTALL.md` 启动。
 
-打这个包：`powershell -File scripts/package.ps1` → `dist/basic_npc-v1.0.0.zip`。
+打这个包：`powershell -File scripts/package.ps1` → `dist/basic_npc-v1.5.0.zip`。
 
 ## 试试看
 
@@ -157,7 +157,7 @@ powershell -File examples/basic_npc/build.ps1   # 生成可运行 addon
 
 | 渠道 | 状态 | 说明 |
 |---|---|---|
-| GitHub | ✅ 已发布 | tag `v1.4.1` |
+| GitHub | ✅ 已发布 | tag `v1.5.0` |
 | Steam Workshop | ✅ 5 个 item | Friends Only，订阅即玩 |
 
 **订阅即玩的关键**是 `cfg/maps/<map>.cfg`：引擎在关卡初始化时执行

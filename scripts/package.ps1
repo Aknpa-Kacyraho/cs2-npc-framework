@@ -2,13 +2,13 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
 #
-# Output: dist/basic_npc-v1.0.0.zip
+# Output: dist/basic_npc-v1.5.0.zip
 #
 # This is the "user path": download the zip, drop the folder into
 # content/csgo_addons/, done. The git repo keeps only sources.
 
 param(
-    [string]$Version = "1.4.1"
+    [string]$Version = "1.5.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,7 +27,7 @@ $required = @(
     "gameinfo.gi",
     "cfg\maps\de_dust2.cfg",
     "maps\npc_bootstrap.vpk",
-    "scripts\vscripts\build\npcbasic.vjs_c"
+    "scripts\vscripts\build\npc_bootstrap.vjs_c"
 )
 
 $missing = @()
@@ -51,7 +51,7 @@ if ($cfgBytes.Length -ge 3 -and $cfgBytes[0] -eq 0xEF -and $cfgBytes[1] -eq 0xBB
 $gi = Get-Content (Join-Path $addon "gameinfo.gi") -Raw
 if ($gi -notmatch '"characters"') { throw "addon gameinfo.gi does not include characters" }
 
-$script = Join-Path $addon "scripts\vscripts\build\npcbasic.vjs_c"
+$script = Join-Path $addon "scripts\vscripts\build\npc_bootstrap.vjs_c"
 if ((Get-Item $script).Length -lt 5000) { throw "compiled script looks too small" }
 
 # --- pack --------------------------------------------------------------
