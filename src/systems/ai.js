@@ -128,7 +128,15 @@ function npcStepAgent(agent, targets, now, dt) {
         return;
     }
 
-    const behavior = npcGetBehavior(agent.behavior) || npcBehaviorAggressive;
+    let behavior = npcGetBehavior(agent.behavior);
+
+    if (!behavior) {
+        behavior = npcBehaviorAggressive;
+        if (!agent._warnedBehavior) {
+            agent._warnedBehavior = true;
+            npcLog("unknown behavior '" + agent.behavior + "' on slot " + agent.slot + ", using aggressive");
+        }
+    }
 
     npcCtx.now = now;
     npcCtx.dt = dt;
