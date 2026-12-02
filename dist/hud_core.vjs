@@ -590,21 +590,27 @@ function hudStatusText() {
 // 注意：cs_script 的 OnRoundEnd / OnPlayerDisconnect 也是"单回调"语义
 // （和 OnModifyPlayerDamage 一样），多个模块抢同一个事件只有第一个生效。
 // 需要同时用多个模块时，由 Mod 在自己的回调里转发。
-function hudInstall() {
+function hudInstall(options) {
     if (hudInstalled) return;
     hudInstalled = true;
 
-    Instance.OnRoundEnd(() => {
-        hudCloseAll();
-    });
+    // 同时加载多个模块时，OnRoundEnd / OnPlayerDisconnect 只能有一个回调。
+    // 传 manageEvents: false，由 Mod 自己转发给 hudCloseAll / hudClose。
+    const manageEvents = !options || options.manageEvents !== false;
 
-    Instance.OnPlayerDisconnect((event) => {
-        if (!event) return;
-        const slot = event.playerSlot;
-        for (const name of hudLayoutNames()) {
-            if (hudIsOpen(name, slot)) hudClose(name, slot);
-        }
-    });
+    if (manageEvents) {
+        Instance.OnRoundEnd(() => {
+            hudCloseAll();
+        });
 
-    hudLog("installed (api " + HUD_API_VERSION + ")");
+        Instance.OnPlayerDisconnect((event) => {
+            if (!event) return;
+            const slot = event.playerSlot;
+            for (const name of hudLayoutNames()) {
+                if (hudIsOpen(name, slot)) hudClose(name, slot);
+            }
+        });
+    }
+
+    hudLog("installed (api " + HUD_API_VERSION + ", events=" + (manageEvents ? "managed" : "external") + ")");
 }

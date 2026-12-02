@@ -1383,3 +1383,9 @@ function npcRequireApi(minVersion) {
 function npcStatus() {
     return npcStatusString();
 }
+
+// 还活着的 agent 数量。Mod 层用它做 HUD 显示 / 胜利条件，
+// 不需要自己去数实体。
+function npcCountAlive() {
+    return npcAliveCount();
+}

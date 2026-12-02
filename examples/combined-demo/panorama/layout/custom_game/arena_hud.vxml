@@ -1,0 +1,28 @@
+<root>
+	<styles>
+		<include src="file://{resources}/styles/custom_game/arena_hud.css" />
+	</styles>
+
+	<Panel class="Root">
+		<!-- 常驻状态条 -->
+		<Panel id="arena_box" class="ArenaBox">
+			<Label id="arena_title" text="FRAMEWORK ARENA" />
+			<Label id="arena_survivors" text="{s:survivors}" />
+			<Label id="arena_kills" text="{s:kills}" />
+			<Label id="arena_state" text="{s:state}" />
+		</Panel>
+
+		<!-- 聊天命令打开的面板 -->
+		<Panel id="arena_menu" class="ArenaMenu">
+			<Label id="arena_menu_title" text="ARENA" />
+			<Panel class="ArenaButtons">
+				<Button id="btn_restart" class="ArenaButton">
+					<Label text="RESTART" />
+				</Button>
+				<Button id="btn_close" class="ArenaButton">
+					<Label text="CLOSE" />
+				</Button>
+			</Panel>
+		</Panel>
+	</Panel>
+</root>

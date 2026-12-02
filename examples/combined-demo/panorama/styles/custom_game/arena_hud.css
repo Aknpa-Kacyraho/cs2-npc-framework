@@ -1,0 +1,77 @@
+/* Panorama: flow-children instead of flex, 8 digit hex instead of rgba().
+   The custom_hud root has no usable size, so positions are fixed pixels. */
+
+.ArenaBox {
+	position: 400px 20px 0px;
+	flow-children: down;
+	width: 300px;
+	padding: 10px 14px;
+	background-color: #000000cc;
+	border: 1px solid #78a0ffcc;
+}
+
+#arena_title {
+	color: #8fb0ff;
+	font-size: 13px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	margin-bottom: 4px;
+}
+
+#arena_survivors {
+	color: #ffffff;
+	font-size: 20px;
+}
+
+#arena_kills {
+	color: #ffd060;
+	font-size: 16px;
+}
+
+#arena_state {
+	color: #b0b8c8;
+	font-size: 16px;
+}
+
+.ArenaMenu {
+	position: 400px 220px 0px;
+	flow-children: down;
+	width: 300px;
+	padding: 12px 16px;
+	background-color: #101828ee;
+	border: 1px solid #78a0ffcc;
+}
+
+#arena_menu_title {
+	color: #8fb0ff;
+	font-size: 16px;
+	font-weight: bold;
+	letter-spacing: 2px;
+	margin-bottom: 8px;
+}
+
+.ArenaButtons {
+	flow-children: right;
+}
+
+.ArenaButton {
+	width: 120px;
+	height: 34px;
+	margin-right: 8px;
+	background-color: #223355dd;
+	border: 1px solid #78a0ffcc;
+}
+
+.ArenaButton:hover {
+	background-color: #3355aadd;
+}
+
+.Hidden {
+	opacity: 0;
+}
+
+.HUD_WINPANEL_VISIBLE .ArenaBox,
+.HUD_SCOREBOARD_VISIBLE .ArenaBox,
+.HUD_ENDOFMATCH_VISIBLE .ArenaBox {
+	opacity: 0;
+}

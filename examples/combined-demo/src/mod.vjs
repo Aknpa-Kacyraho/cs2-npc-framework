@@ -1,0 +1,229 @@
+// examples/combined-demo — Framework Arena
+//
+// 三个模块零依赖，这个文件是 Mod 层：
+//   NPC    负责敌人行为与生命周期
+//   Weapon 负责 AK 伤害效果
+//   HUD    负责状态显示和菜单
+//
+// 跨模块的协调只发生在这里，三个 Core 互不调用。
+//
+// 打开菜单：聊天栏输入 !arena
+
+const LAYOUT = "arena";
+const MENU_COMMAND = "!arena";
+const NPC_SLOTS = 4;
+
+// ---------------------------------------------------------------- NPC 行为
+
+// 巡逻型：没目标时绕 4 个点走，发现玩家就追。
+npcRegisterBehavior("patrol", (agent, ctx) => {
+    if (!agent.waypoints) {
+        const home = agent.ent.GetAbsOrigin();
+        agent.waypoints = [
+            { x: home.x + 320, y: home.y + 120, z: home.z },
+            { x: home.x + 120, y: home.y + 320, z: home.z },
+            { x: home.x - 220, y: home.y + 180, z: home.z },
+            { x: home.x - 160, y: home.y - 220, z: home.z },
+        ];
+        agent.wpIndex = 0;
+    }
+
+    const target = ctx.findNearestTarget(agent, 1100);
+    if (target) {
+        if (ctx.distanceTo(agent, target) <= agent.stats.attackRange) {
+            agent.state = "ATTACK";
+            ctx.attack(agent, target);
+        } else {
+            ctx.chase(agent, target);
+            ctx.moveTo(agent, target);
+        }
+        return;
+    }
+
+    const wp = agent.waypoints[agent.wpIndex];
+    ctx.moveToPoint(agent, wp);
+
+    const pos = agent.ent.GetAbsOrigin();
+    const dx = pos.x - wp.x;
+    const dy = pos.y - wp.y;
+    if (Math.sqrt(dx * dx + dy * dy) < 72) {
+        agent.wpIndex = (agent.wpIndex + 1) % agent.waypoints.length;
+    }
+});
+
+// 防守型：守在出生点，玩家进 700 才动，离岗太远就回去。
+npcRegisterBehavior("guard", (agent, ctx) => {
+    if (!agent.home) agent.home = agent.ent.GetAbsOrigin();
+
+    const target = ctx.findNearestTarget(agent, 700);
+    if (!target) {
+        const pos = agent.ent.GetAbsOrigin();
+        const dx = pos.x - agent.home.x;
+        const dy = pos.y - agent.home.y;
+        if (Math.sqrt(dx * dx + dy * dy) > 140) {
+            ctx.moveToPoint(agent, agent.home);
+        } else {
+            ctx.idle(agent);
+        }
+        return;
+    }
+
+    if (ctx.distanceTo(agent, target) <= agent.stats.attackRange) {
+        agent.state = "ATTACK";
+        ctx.attack(agent, target);
+    } else {
+        ctx.chase(agent, target);
+        ctx.moveTo(agent, target);
+    }
+});
+
+// ---------------------------------------------------------------- 三个模块
+
+npcSetup({
+    slots: NPC_SLOTS,
+    speed: 120,
+    maxHealth: 150,
+    attackDamage: 3,
+    attackCooldown: 3,
+    spawnRadius: 400,
+    sightRange: 1600,
+    slotsConfig: {
+        0: { behavior: "patrol" },
+        1: { behavior: "patrol" },
+        2: { behavior: "guard" },
+        3: { behavior: "guard" },
+    },
+});
+
+weaponSetup({ enabled: true, debug: true });
+weaponRegisterEffect("ak_double", {
+    priority: 100,
+    match: (event, ctx) => ctx.isWeapon("weapon_ak47"),
+    apply: (event, ctx) => ({ damage: ctx.damage * 2 }),
+});
+
+hudRegisterLayout(LAYOUT, {
+    entity: "arena_hud",
+    fields: {
+        survivors: "arena_survivors",
+        kills: "arena_kills",
+        state: "arena_state",
+    },
+    panels: {
+        hud: "arena_box",
+        menu: "arena_menu",
+    },
+});
+hudVisible(LAYOUT, "hud", false);
+hudVisible(LAYOUT, "menu", false);
+
+hudToggleOnChat({
+    command: MENU_COMMAND,
+    layout: LAYOUT,
+    panel: "menu",
+    timeout: 20,
+});
+
+// HUD 自己管事件会和 Mod 的 OnRoundEnd 撞车（单回调），所以关掉它的事件管理，
+// 由下面统一转发。
+hudInstall({ manageEvents: false });
+
+// ---------------------------------------------------------------- 状态
+
+const arena = {
+    kills: 0,
+    lastAlive: 0,
+    state: "waiting",
+};
+
+function refreshStatus() {
+    const alive = npcCountAlive();
+    if (alive < arena.lastAlive) {
+        arena.kills += arena.lastAlive - alive;
+    }
+    arena.lastAlive = alive;
+
+    if (alive === 0 && arena.state === "fighting") {
+        arena.state = "cleared";
+    }
+
+    hudTexts(LAYOUT, {
+        survivors: "survivors: " + alive,
+        kills: "kills: " + arena.kills,
+        state: "state: " + arena.state,
+    });
+}
+
+// ---------------------------------------------------------------- 事件
+
+Instance.OnRoundStart(() => {
+    arena.kills = 0;
+    arena.lastAlive = NPC_SLOTS;
+    arena.state = "fighting";
+    npcOnRoundStart();
+
+    // Demo convenience: the arena showcases the AK effect, so make sure the
+    // player actually has one. Server console `give` targets the host player.
+    Instance.ServerCommand("give weapon_ak47");
+
+    hudVisible(LAYOUT, "hud", true);
+    hudVisible(LAYOUT, "menu", false);
+    refreshStatus();
+    Console.Log("[arena] round start");
+});
+
+Instance.OnRoundEnd(() => {
+    npcOnRoundEnd();
+    hudCloseAll(LAYOUT);
+    hudVisible(LAYOUT, "hud", false);
+    Console.Log("[arena] round end, kills=" + arena.kills);
+});
+
+Instance.OnPlayerDisconnect((event) => {
+    if (!event) return;
+    hudClose(LAYOUT, event.playerSlot);
+});
+
+// 菜单按钮：RESTART 重新开一局，CLOSE 关菜单。
+hudOnClick((event) => {
+    let slot = -1;
+    try {
+        if (event.player) slot = event.player.GetPlayerSlot();
+    } catch (e) { }
+    if (slot < 0) return;
+
+    Console.Log("[arena] click slot=" + slot + " button=" + event.buttonId);
+
+    if (event.buttonId === "btn_restart") {
+        arena.kills = 0;
+        arena.state = "fighting";
+        npcOnRoundStart();
+        refreshStatus();
+    }
+
+    hudClose(LAYOUT, slot);
+});
+
+// ---------------------------------------------------------------- tick
+
+let nextStatus = 0;
+
+Instance.SetThink(() => {
+    const now = Instance.GetGameTime();
+
+    hudTick();
+
+    if (now >= nextStatus) {
+        nextStatus = now + 0.5;
+        refreshStatus();
+    }
+
+    Instance.SetNextThink(now + 0.25);
+});
+
+Instance.OnActivate(() => {
+    hudInstall();
+    Console.Log("[arena] ready — api npc=" + npcGetApiVersion() +
+        " weapon=" + weaponGetApiVersion() + " hud=" + hudGetApiVersion());
+    Instance.ServerCommand("say [arena] type " + MENU_COMMAND + " to open the menu");
+});

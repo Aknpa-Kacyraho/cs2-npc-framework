@@ -36,7 +36,7 @@ const MODULES = [
         versionSrc: "src/core/state.js",
         versionKey: "NPC_VERSION",
         apiKey: "NPC_API_VERSION",
-        required: ["npcSetup", "npcInstall", "npcOnRoundStart", "npcOnRoundEnd", "npcStatus"],
+        required: ["npcSetup", "npcInstall", "npcOnRoundStart", "npcOnRoundEnd", "npcStatus", "npcCountAlive"],
         forbidden: ["Instance.GetTime(", "QueueAfterThinks(npcAfterThinks)"],
         foreign: ["weaponRegisterEffect", "hudRegisterLayout"],
     },
