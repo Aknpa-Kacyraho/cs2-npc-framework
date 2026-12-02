@@ -128,6 +128,8 @@ let npcMoveLogBudget = 10;
 
 // Mod 层的 tick 钩子（npcOnTick 注册），由 npcThink 每拍驱动。
 const npcExternalTicks = [];
+let npcTickRegisteredTotal = 0;
+let npcTickUnregisteredTotal = 0;
 let npcAttackLogBudget = 12;
 let npcHitLogBudget = 12;
 
@@ -1120,11 +1122,20 @@ function npcOnTick(interval, fn) {
         next: Instance.GetGameTime(),
     };
     npcExternalTicks.push(entry);
-    npcLog("npcOnTick registered interval=" + entry.interval + " total=" + npcExternalTicks.length);
+    npcTickRegisteredTotal++;
+    npcLog("npcOnTick registered total=" + npcTickRegisteredTotal +
+        " active=" + npcExternalTicks.length +
+        " unregistered=" + npcTickUnregisteredTotal);
 
     return function () {
         const i = npcExternalTicks.indexOf(entry);
-        if (i >= 0) npcExternalTicks.splice(i, 1);
+        if (i >= 0) {
+            npcExternalTicks.splice(i, 1);
+            npcTickUnregisteredTotal++;
+            npcLog("npcOnTick unregistered total=" + npcTickRegisteredTotal +
+                " active=" + npcExternalTicks.length +
+                " unregistered=" + npcTickUnregisteredTotal);
+        }
     };
 }
 
@@ -1464,8 +1475,14 @@ function npcPlaceAll() {
             z: base.z,
         };
 
+        // 贴着地面生成。直接用玩家的 z 会让 NPC 悬空或埋进斜坡，
+        // 玩家既看不到也打不到。
+        pos.z = npcGroundZ(a, pos);
+
         try {
             a.ent.Teleport({ position: pos });
+            npcLog("place slot " + a.slot + " at " +
+                Math.round(pos.x) + "," + Math.round(pos.y) + "," + Math.round(pos.z));
         } catch (e) {
             npcLog("place failed slot " + a.slot + " " + String(e));
             continue;

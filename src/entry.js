@@ -240,8 +240,14 @@ function npcPlaceAll() {
             z: base.z,
         };
 
+        // 贴着地面生成。直接用玩家的 z 会让 NPC 悬空或埋进斜坡，
+        // 玩家既看不到也打不到。
+        pos.z = npcGroundZ(a, pos);
+
         try {
             a.ent.Teleport({ position: pos });
+            npcLog("place slot " + a.slot + " at " +
+                Math.round(pos.x) + "," + Math.round(pos.y) + "," + Math.round(pos.z));
         } catch (e) {
             npcLog("place failed slot " + a.slot + " " + String(e));
             continue;

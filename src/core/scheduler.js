@@ -77,11 +77,20 @@ function npcOnTick(interval, fn) {
         next: Instance.GetGameTime(),
     };
     npcExternalTicks.push(entry);
-    npcLog("npcOnTick registered interval=" + entry.interval + " total=" + npcExternalTicks.length);
+    npcTickRegisteredTotal++;
+    npcLog("npcOnTick registered total=" + npcTickRegisteredTotal +
+        " active=" + npcExternalTicks.length +
+        " unregistered=" + npcTickUnregisteredTotal);
 
     return function () {
         const i = npcExternalTicks.indexOf(entry);
-        if (i >= 0) npcExternalTicks.splice(i, 1);
+        if (i >= 0) {
+            npcExternalTicks.splice(i, 1);
+            npcTickUnregisteredTotal++;
+            npcLog("npcOnTick unregistered total=" + npcTickRegisteredTotal +
+                " active=" + npcExternalTicks.length +
+                " unregistered=" + npcTickUnregisteredTotal);
+        }
     };
 }
 

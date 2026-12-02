@@ -33,6 +33,8 @@ let npcMoveLogBudget = 10;
 
 // Mod 层的 tick 钩子（npcOnTick 注册），由 npcThink 每拍驱动。
 const npcExternalTicks = [];
+let npcTickRegisteredTotal = 0;
+let npcTickUnregisteredTotal = 0;
 let npcAttackLogBudget = 12;
 let npcHitLogBudget = 12;
 
