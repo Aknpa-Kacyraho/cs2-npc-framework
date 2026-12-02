@@ -1086,3 +1086,79 @@ Instance.OnRoundEnd(() => {
 ```
 
 并且 `refreshStatus` 只在 `state === "fighting"` 时累计击杀。
+## 35. L4 稳定性：十回合
+
+`mp_roundtime 0.25` 加速回合，连续跑十个完整回合：
+
+```text
+round start lines: 10
+round end lines:   10
+arena ready:       1
+hud installed:     1
+hook total fixed:  1
+
+npc_status: runtime=RUNNING sel=40 mov=1342 stk=17 atk=98 dead=40 clean=40
+```
+
+| 检查项 | 结果 |
+|---|---|
+| 回合完整性 | ✅ 10 个完整回合 |
+| `round start` 每回合一次 | ✅ 10 次 |
+| `round end` 每回合一次 | ✅ 10 次 |
+| arena 初始化不重复 | ✅ `ready` 只出现 1 次 |
+| HUD 不重复安装 | ✅ `installed` 只出现 1 次 |
+| tick 钩子不增长 | ✅ `total=1` 固定 |
+| NPC 每回合 4/4 生成清理 | ✅ `dead=40` `clean=40`（10×4） |
+| 最终状态一致 | ✅ `hp=60`（新配置） |
+
+### 关于 error 统计
+
+第一版脚本把 76 行都算成 error，实际全是引擎噪音：
+
+```text
+[ResourceSystem] Failed loading resource "panorama/images/icons/ui/custom.vsvg_c"
+[RenderPipelineCsgo] ERROR! Cannot load RenderingPipelineCsgoDeveloperMode resource manifest
+"Wolf<3><BOT><TERRORIST>" OnPreResetRound => CTMDBG
+```
+
+没有一行来自 `[cs_script]`。检查器改成只匹配 `[cs_script]` 开头的错误。
+
+### 一个卡住数据
+
+`stk=17`（10 回合），平均每回合 1.7 次卡住，都会被 `stuckCooldown` 恢复。
+这是局部绕行的已知代价，不是泄漏。
+
+### 脚本 bug
+
+报告路径变量和内容变量重名（`$Report` / `$report`，PowerShell 不区分大小写），
+导致 `WriteAllLines` 把内容数组当路径，抛 `PathTooLongException`。
+已改名 `$ReportPath`。
+
+## 36. NPC 生成位置（用户反馈）
+
+用户反馈「NPC 没模型，打不到」。
+
+原因：`npcPlaceAll` 直接用玩家的 `z`：
+
+```js
+const pos = { x: ..., y: ..., z: base.z };
+```
+
+玩家在二楼 → NPC 悬空；在坡上 → 埋地里；配合 400 半径 → 在墙后。
+
+修法：
+
+```js
+pos.z = npcGroundZ(a, pos);   // 和移动用同一个向下 trace
+npcLog("place slot " + a.slot + " at " + x + "," + y + "," + z);
+```
+
+arena 的 `spawnRadius` 从 400 改成 200。
+
+这是第三类「机制对但玩家用不了」的问题：
+
+1. `basic_npc` 脚本没加载（引用不一致）
+2. HUD 数字不变（数值设计，150 血六枪）
+3. NPC 打不到（生成位置没贴地）
+
+前两个是构建/配置，第三个是生成逻辑。共同点是：**验证只到「代码执行了」，没到「玩家能看见并使用」**。

@@ -90,7 +90,7 @@
 | EV-27 | 第三方独立构建 | third-party-min，88KB，只用公开 API | 实机 | VERIFIED | 作者已知内部实现，隔离是形式上的 |
 | EV-28 | 订阅即玩 | 5 个 NPC item，`execing maps/de_dust2.cfg` → `agents 4/4` | 工坊 item | VERIFIED | 需要 Online gameinfo |
 | EV-29 | 真人击杀 NPC 完整链路 | — | — | UNVERIFIED | CD-03-B，伤害→死亡没连起来验过 |
-| EV-30 | 长期稳定性 | — | — | UNVERIFIED | 最多跑过 3 回合 |
+| EV-30 | 长期稳定性 | 10 回合，钩子 total 固定，dead=40 clean=40 | arena + L4 脚本 | VERIFIED | 回合时间被加速到 15 秒，不是真实时长 |
 
 ---
 
@@ -98,17 +98,16 @@
 
 | 状态 | 数量 |
 |---|---|
-| VERIFIED | 24 |
-| UNVERIFIED | 6 |
+| VERIFIED | 25 |
+| UNVERIFIED | 5 |
 
-**UNVERIFIED 的六项**：
+**UNVERIFIED 的五项**：
 
 1. EV-15 环境伤害 / 玩家对玩家
 2. EV-22 多人同时开菜单
 3. EV-23 客户端绑键（按 H）
 4. EV-29 真人击杀完整链路
-5. EV-30 长期稳定性
-6. （EV-01 的行为耦合部分）
+5. （EV-01 的行为耦合部分）
 
 ## 怎么用这份索引
 
