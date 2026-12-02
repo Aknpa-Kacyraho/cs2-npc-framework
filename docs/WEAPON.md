@@ -128,6 +128,52 @@ NPC 用 `TakeDamage({ damage })` 打的伤害，没有武器信息，模块直�
 要做「NPC 打出武器效果」，得给 `TakeDamage` 传 `inflictor`，但那会改击杀归属，
 属于单独的技术验证。
 
+## 重复注册
+
+同名效果**后注册的覆盖先注册的**，只保留一个，并打日志：
+
+```js
+weaponRegisterEffect("crit", { priority: 100, apply: ... });   // 旧的
+weaponRegisterEffect("crit", { priority: 100, apply: ... });   // 覆盖，剩这一个
+```
+
+`weaponListEffects()` 里同名只会出现一次。需要叠加两个不同的效果，
+用两个名字 + 不同优先级，不要把同名注册当成追加。
+
+## 契约测试
+
+9 个断言，不需要游戏，跑构建产物：
+
+```powershell
+node tests/weapon_contract/test.js
+```
+
+```text
+ok   W7-01 same name, later registration wins
+ok   W7-01 only one effect remains
+ok   W7-02 first event: new effect is not executed
+ok   W7-02 first event: existing effect still ran
+ok   W7-02 second event: new effect runs
+ok   W7-02 second event: chain result includes B
+ok   W7-03 undefined / {} / bad values / throw leave damage unchanged
+ok   W7-03 errors were counted
+ok   priority: descending, later effect sees the flowing value
+
+passed 9, failed 0
+```
+
+覆盖的行为：
+
+| 断言 | 对应契约 |
+|---|---|
+| W7-01 | 同名覆盖，只保留一个 |
+| W7-02 | 事件开始时快照：本次注册的效果不在本次执行，下一次才生效 |
+| W7-03 | `undefined` / `{}` / `-1` / `NaN` / `"50"` / 抛异常都不改伤害 |
+| priority | 降序执行，后一个效果看到前一个的结果（`10 ×2 +5 = 25`） |
+
+非法返回值是**拒绝当前效果的那次修改**，不是中止整个效果链 —— 后面的效果照常跑。
+这条是第三方最容易被坑的地方，明确写死。
+
 ## 调试命令
 
 需要 `sv_cheats 1`：

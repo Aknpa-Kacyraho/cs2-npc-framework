@@ -733,3 +733,57 @@ HUD 从「回合开始自动抢鼠标 20 秒」改成「玩家主动打开」。
    引擎没有拦截口。接受这个副作用。
 3. **超时必须有**。玩家打开菜单后不知道怎么关，会以为游戏卡死。
    默认 15 秒自动释放，所有关闭路径都走 `hudClose` 幂等释放。
+4. **多人同时开菜单不支持**。全局 class 会影响所有玩家，A 关闭会让 B 也消失。
+   契约里标成已知限制，等单独验证 per-player 可见性再升级。
+
+## 30. Weapon 契约测试（W7 收尾）
+
+不启动游戏，直接跑构建产物。`Instance` / `Console` 用普通对象 mock，
+通过 `new Function` 注入。
+
+```powershell
+node tests/weapon_contract/test.js
+```
+
+```text
+ok   W7-01 same name, later registration wins
+ok   W7-01 only one effect remains
+ok   W7-02 first event: new effect is not executed
+ok   W7-02 first event: existing effect still ran
+ok   W7-02 second event: new effect runs
+ok   W7-02 second event: chain result includes B
+ok   W7-03 undefined / {} / bad values / throw leave damage unchanged
+ok   W7-03 errors were counted
+ok   priority: descending, later effect sees the flowing value
+
+passed 9, failed 0
+```
+
+### W7-02 的关键证据
+
+事件处理函数在每次调用开头取一次效果列表快照：
+
+```js
+function weaponRunEffects(event, ctx) {
+    const effects = weaponSortedEffects();   // 快照，之后不再读注册表
+    ...
+}
+```
+
+测试在 `A` 的 `apply` 里注册 `B`：
+
+```text
+第一次事件：A 执行，B 不执行（bRuns=0），结果 damage=20
+第二次事件：B 执行（bRuns=1），结果 damage=99
+```
+
+这证明了「事件开始时确定参与者，执行期间新增的效果从下一次事件生效」，
+不是靠文档承诺，是可重复的断言。
+
+### W7-03 的一个语义选择
+
+非法返回值（`-1` / `NaN` / `"50"`）只拒绝**当前效果的那次修改**，
+不中止整个效果链。后面的效果照常跑。
+
+测试里 4 个错误效果同时注册，最终 `errors=4`、伤害不变。
+如果将来要改成「非法值中止整条链」，必须升 API 版本。
