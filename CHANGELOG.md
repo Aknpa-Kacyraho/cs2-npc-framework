@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.4.0
+
+兼容性验证版本。没有移动算法改动，API 版本仍是 1。
+
+### 新增
+
+- `persistentStuck` 指标：同一 NPC 连续 3 次 stuck 且位移 < 32
+- `MOVE_SUMMARY` 增加 `persistent=` 字段
+
+### 验证
+
+地图从 3 张扩到 **5 张**，新增两张人质图：
+
+| 地图 | stuck | recovered | persistent | blockedMoves |
+|---|---|---|---|---|
+| `cs_office` | 16 | 14（88%） | 0 | 1 |
+| `cs_italy` | 38 | 33（87%） | 0 | 16 |
+
+加上之前的 6 回合复测（`stuck=69 recovered=68 persistent=1`），
+移动系统达到阶段性结案标准：
+
+- 不引入 `TraceLine` 局部避障
+- 不调整 `minSpacing`
+- 保留 `persistentStuck` 观测
+
+重新评估的触发条件写进了 `docs/VERIFIED.md`。
+
+### 已知问题
+
+- `cs_italy` 的 `blockedMoves=16` 明显高于其它图（窄空间里间距约束开始起作用），
+  但没有变成 `persistentStuck`
+- 唯一的 `persistentStuck` 出现在 6 回合复测的最后一回合，保留为已知现象
+
+## v1.3.1
 ## v1.3.1
 
 统计修复 + 移动可观测性。API 版本不变（仍是 1）。

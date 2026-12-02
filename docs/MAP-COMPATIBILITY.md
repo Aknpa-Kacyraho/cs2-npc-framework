@@ -16,6 +16,8 @@
 | `de_dust2` | ✅ | 4/4 | ✅ | ✅ `dmg 6` | 主力测试图，多回合 |
 | `de_mirage` | ✅ | 4/4 | ✅ | ✅ `dmg 6` | 跨地图验收 |
 | `de_inferno` | ✅ | 4/4 | ✅ | ✅ `dmg 6` | 第三个官方图 |
+| `cs_office` | ✅ | 4/4 | ✅ | ✅ `dmg 6` / `dmg 3` | 人质图，室内走廊；护甲减伤可见 |
+| `cs_italy` | ✅ | 4/4 | ✅ | ✅ `dmg 3` / `dmg 6` | 人质图，另一种布局 |
 
 三张图用的是**同一份 Core、同一份 Integration、同一个 bootstrap vmap**，
 只改启动参数里的 `+map`。
@@ -82,3 +84,21 @@ cs2.exe -steam -insecure -console -condebug -worldwide
 
 > 在 listen server 上，三张官方地图（de_dust2 / de_mirage / de_inferno）
 > 完整跑通了 NPC 的创建、索敌、移动、攻击、死亡和跨回合复活。
+
+## 人质图数据（v1.4 验收）
+
+| 地图 | stuck | recovered | persistent | blockedMoves |
+|---|---|---|---|---|
+| `cs_office` | 16 | 14（88%） | 0 | 1 |
+| `cs_italy` | 38 | 33（87%） | 0 | 16 |
+
+两张图都跑通了生成、摆放、索敌、移动、攻击、死亡、跨回合复活。
+
+`cs_italy` 的 `blockedMoves=16` 明显高于其它图，说明室内窄空间里 NPC 之间的
+间距约束开始起作用了 —— 但没有转化为 `persistentStuck`（仍是 0），
+属于「挤但能走」，不是故障。
+
+`dmg 3` 的出现是护甲减伤生效，`TakeDamage` 返回的是实际伤害，属于正常。
+
+**注意**：人质图的 `stuck` 比例和爆破图不同（更多 mid 档），这反映的是地图几何，
+不能据此判定移动算法退化。按评审要求，`near/mid/far` 分布只作为观察基线，不做跨图比较。
