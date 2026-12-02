@@ -22,23 +22,18 @@ $rc = Join-Path $Cs2Root "game\bin\win64\resourcecompiler.exe"
 if (-not (Test-Path $core)) { throw "missing $core — run: node scripts/build.js" }
 if (-not (Test-Path $rc)) { throw "resourcecompiler not found: $rc" }
 
-# 1. bundle runtime + wiring
+# 1. bundle runtime + demo
+# This example must NOT include the NPC module. It used to end with npcSetup(...),
+# copied from basic_npc, which threw at load time.
 $runtime = [IO.File]::ReadAllText($core)
+$demo = [IO.File]::ReadAllText((Join-Path $here "src\demo.vjs"))
 $head = @'
 import { Instance, Console } from "cs_script/point_script";
 
 // __RUNTIME__
 
 '@
-$tail = @'
-
-// ---- wiring ----
-npcSetup({ slots: 4 });
-
-Instance.OnRoundStart(() => npcOnRoundStart());
-Instance.OnRoundEnd(() => npcOnRoundEnd());
-'@
-$bundle = $head + $runtime + $tail
+$bundle = $head + $runtime + "`n" + $demo
 
 # 2. compile to .vjs_c
 $compileDir = Join-Path $Cs2Root "content\csgo_addons\weapondemo_build\maps\scripts"
