@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.3.0
+
+开发者接入与生态准备。这一版几乎没有新功能，全部围绕「陌生人能不能用起来」。
+
+### 新增
+
+- `npcGetVersion()` / `npcGetApiVersion()` / `npcRequireApi(min)` — 框架版本与 API 版本分离
+- 构建产物 header 自动带版本，从 `src/core/state.js` 读取，不会漂移
+- `docs/TROUBLESHOOTING.md` — 12 类现象 → 检查顺序 → 常见原因
+- `docs/MAP-COMPATIBILITY.md` — 把「加载 / 创建 / 索敌移动 / 攻击」四层分开记录
+- `CONTRIBUTING.md` — 层边界、不该做的事、本地开发流程
+- `.github/ISSUE_TEMPLATE/` — bug 与 feature 模板，bug 模板只要求必要诊断信息
+- README 增加 Workshop 体验入口链接
+
+### 验证
+
+第三张官方地图 `de_inferno` 通过（加载 / 创建 4/4 / 索敌 / 移动 / 攻击 `dmg 6`）。
+现在三张图（dust2 / mirage / inferno）用同一份 Core、同一份 Integration、同一个 bootstrap vmap。
+
+### 明确不声称
+
+- 不支持 Dedicated Server（VScript 不执行）
+- 不支持 Workshop 菜单自动挂载（未验证，需要手动启动参数）
+- 不支持「所有官方地图」——只验证了三张
+
+## v1.1.0
 ## v1.1.0
 
 Integration 与扩展能力。核心目标从「能运行 NPC」变成「别人能基于它写自己的 NPC」。

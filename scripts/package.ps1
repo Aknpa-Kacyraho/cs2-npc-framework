@@ -8,7 +8,7 @@
 # content/csgo_addons/, done. The git repo keeps only sources.
 
 param(
-    [string]$Version = "1.1.0"
+    [string]$Version = "1.3.0"
 )
 
 $ErrorActionPreference = "Stop"
