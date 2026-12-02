@@ -352,11 +352,8 @@ function hudClose(layoutName, playerSlot) {
         const panelId = hudPanelId(layout, panel);
         entity.SetHasClassForPlayer(playerSlot, panelId, layout.hiddenClass, true);
 
-        // 没有别的玩家开着时才全局隐藏。
-        let anyOpen = false;
-        for (const other of Object.keys(sessions || {})) {
-            if (Number(other) !== playerSlot) anyOpen = true;
-        }
+        // 当前玩家的 session 已经删了，剩下的任何一个都算「还有人开着」。
+        const anyOpen = sessions && Object.keys(sessions).length > 0;
         if (!anyOpen) entity.SetHasClass(panelId, layout.hiddenClass, true);
         hudLog("close " + layoutName + " slot " + playerSlot);
         return true;

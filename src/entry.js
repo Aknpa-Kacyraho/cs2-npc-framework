@@ -241,8 +241,9 @@ function npcPlaceAll() {
         };
 
         // 贴着地面生成。直接用玩家的 z 会让 NPC 悬空或埋进斜坡，
-        // 玩家既看不到也打不到。
-        pos.z = npcGroundZ(a, pos);
+        // 玩家既看不到也打不到。找不到地面时保留玩家高度。
+        const ground = npcGroundZ(a, pos);
+        if (ground !== null) pos.z = ground;
 
         try {
             a.ent.Teleport({ position: pos });

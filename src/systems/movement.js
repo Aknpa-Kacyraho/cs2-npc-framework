@@ -103,10 +103,13 @@ function npcSteer(agent, self, dirX, dirY, step) {
         if (bestFrac >= 0.999) break;
     }
 
-    // 命中点再往前留 60%，避免下一帧还贴在墙面上
+    // 沿碰撞法线反方向退让一点，避免停在碰撞面上导致下一帧重复碰撞。
+    // 不要沿原方向继续插值：斜墙时那个点已经进墙了。
+    const n = best.normal || { x: 0, y: 0, z: 0 };
+    const margin = 0.25;
     return {
-        x: best.end.x + (self.x + dirX * step - best.end.x) * 0.2,
-        y: best.end.y + (self.y + dirY * step - best.end.y) * 0.2,
+        x: best.end.x - n.x * margin,
+        y: best.end.y - n.y * margin,
         z: self.z,
     };
 }
@@ -123,7 +126,8 @@ function npcGroundZ(agent, pos) {
         });
         if (tr && tr.didHit) return tr.end.z;
     } catch (e) { }
-    return pos.z;
+    // 没有命中的地面。不要假装贴地成功，调用方自己决定是保持悬空还是跳过。
+    return null;
 }
 
 function npcMoveTowards(agent, goalPos, now, dt) {
@@ -161,7 +165,9 @@ function npcMoveTowards(agent, goalPos, now, dt) {
     // 碰撞：撞墙时向左右采样绕行；贴地：向下找地面高度
     let next = npcSteer(agent, self, gdx / glen, gdy / glen, step);
     next = npcApplySpacing(agent, next);
-    next.z = npcGroundZ(agent, next);
+
+    const ground = npcGroundZ(agent, next);
+    if (ground !== null) next.z = ground;
 
     try {
         agent.ent.Teleport({ position: next });

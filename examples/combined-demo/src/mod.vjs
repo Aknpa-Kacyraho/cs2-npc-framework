@@ -218,10 +218,8 @@ hudOnClick((event) => {
 
 // SetThink 是单回调：NPC 模块已经拥有它，Mod 再注册会覆盖调度器。
 // 每帧的更新挂在 NPC 的 tick 上，间隔 0.5 秒。
-npcOnTick(0.5, () => {
-    hudTick();
-    refreshStatus();
-});
+npcOnTick(0.5, () => hudTick());
+npcOnTick(1.0, () => refreshStatus());
 
 
 
