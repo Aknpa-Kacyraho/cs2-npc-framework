@@ -281,3 +281,33 @@ npcSetup({ slots: 4 });
 - agent 对象结构（`agent.hp`、`agent.stats` 等）可能增删字段，
   跨版本热重载不做结构迁移（会重建 agent）
 - `ctx` 的方法集合可能增加，但不会移除
+
+---
+
+## 运行时配置（v1.5）
+
+不改代码调整参数，用 cheat 命令写入 addon 存档：
+
+```text
+npc_config {"speed":150,"maxHealth":200}
+```
+
+- 写入后**下一个回合开始**生效（`npcOnRoundStart` 之后）
+- `npcSetup` 的加载顺序：**存档配置 → 调用方传入的 config**，后者覆盖前者
+- `npc_config_clear` 清空存档
+
+校验：写错类型会被拒绝，不会污染运行中的配置。
+
+```text
+npc_config {"speed":"fast"}
+[npc] npc_config rejected -> speed: expected a positive number
+```
+
+可配置字段见上面的「配置项」一节。`slotsConfig` 也可以整体覆盖：
+
+```text
+npc_config {"slotsConfig":{"0":{"maxHealth":500,"behavior":"guard"}}}
+```
+
+**注意**：存档是每个 addon 共享的一串字符（上限 1 MiB），框架用 `npc:` 前缀隔离，
+所以同一个 addon 里的其它脚本也能用自己的前缀共存。

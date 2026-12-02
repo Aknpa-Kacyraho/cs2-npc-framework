@@ -44,6 +44,42 @@ function npcLoadSavedConfig() {
     }
 }
 
+// 配置里的数值字段。写错类型不会崩，但会让 NPC 行为变成 NaN，
+// 所以在写入存档之前先挡掉。
+const NPC_NUMBER_FIELDS = [
+    "slots", "tickInterval", "speed", "sightRange", "attackRange",
+    "attackDamage", "attackCooldown", "maxHealth", "bulletDamage",
+    "waypointMax", "waypointRefresh", "minSpacing", "stuckTimeout",
+    "stuckMinProgress", "stuckCooldown", "spawnRadius", "relinkRetryInterval",
+];
+
+function npcValidateConfig(cfg) {
+    const errors = [];
+
+    for (const key of NPC_NUMBER_FIELDS) {
+        const v = cfg[key];
+        if (v === undefined) continue;
+        if (typeof v !== "number" || !isFinite(v) || v <= 0) {
+            errors.push(key + ": expected a positive number");
+        }
+    }
+
+    if (cfg.behavior !== undefined && typeof cfg.behavior !== "string") {
+        errors.push("behavior: expected a string");
+    }
+    if (cfg.targetBots !== undefined && typeof cfg.targetBots !== "boolean") {
+        errors.push("targetBots: expected true/false");
+    }
+    if (cfg.debug !== undefined && typeof cfg.debug !== "boolean") {
+        errors.push("debug: expected true/false");
+    }
+    if (cfg.slotsConfig !== undefined && (cfg.slotsConfig === null || typeof cfg.slotsConfig !== "object")) {
+        errors.push("slotsConfig: expected an object");
+    }
+
+    return errors;
+}
+
 function npcSaveConfig(json) {
     let parsed;
     try {
@@ -56,6 +92,13 @@ function npcSaveConfig(json) {
         npcLog("npc_config: expected a JSON object");
         return false;
     }
+
+    const errors = npcValidateConfig(parsed);
+    if (errors.length > 0) {
+        npcLog("npc_config rejected -> " + errors.join("; "));
+        return false;
+    }
+
     try {
         Instance.SetSaveData(NPC_SAVE_PREFIX + JSON.stringify(parsed));
     } catch (e) {
