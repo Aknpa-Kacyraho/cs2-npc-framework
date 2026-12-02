@@ -544,3 +544,26 @@ NPC 用 `TakeDamage({ damage })` 打的伤害，`inflictor` 是 `worldent`、`we
 - 多个效果同时修改同一个伤害事件时的执行顺序
 - 返回 `damageFlags` 会不会覆盖其他系统改的标志
 - 玩家对玩家、环境伤害（摔落）是否走同一条路径
+### 多个伤害回调：只有一个生效
+
+注册两个 `OnModifyPlayerDamage`：
+
+```js
+Instance.OnModifyPlayerDamage((e) => ({ damage: e.damage + 10 }));  // hookA
+Instance.OnModifyPlayerDamage((e) => ({ damage: e.damage * 2 }));   // hookB
+```
+
+实测只有第一个触发：
+
+```text
+[hookA] in=6.73  -> 16.73
+[hookA] in=34.23 -> 44.23
+（hookB 一条都没有）
+```
+
+**结论：`OnModifyPlayerDamage` 只保留一个回调**，第二次注册不会叠加。
+这和社区文档里说的「每个 hook 只持有一个 callback」一致。
+
+**对武器模块的影响**：不能靠注册多个回调来做效果组合，必须自己在**一个**回调里
+按优先级依次执行所有 effect，再把结果合并返回。这是 `docs/ROADMAP.md` 里
+「Framework Event Adapter」那一层存在的原因。
