@@ -1,0 +1,181 @@
+// examples/advanced-npc — 三种行为组合，全部用公开 API
+//
+// 这个示例想证明：不修改框架源码，只靠 npcRegisterBehavior + ctx，
+// 就能做出性格完全不同的 NPC。
+//
+//   守卫   guard   守在一个点附近，离岗太远会回去
+//   巡逻   patrol  沿 patrol_point_* 实体循环走，不追人
+//   猎手   hunter  巡逻，发现目标就追，跟丢后回到巡逻路线
+//
+// 地图里如果没有 patrol_point_* 实体，巡逻和猎手会退化成站在出生点。
+
+// ---- 工具：读路点 ------------------------------------------------------
+
+function loadPatrolPoints(agent) {
+    if (agent.patrol) return agent.patrol;
+
+    const markers = Instance.FindEntitiesByName("patrol_point_*");
+    const points = [];
+
+    for (const m of markers) {
+        if (!m || !m.IsValid()) continue;
+        const p = m.GetAbsOrigin();
+        if (p) points.push({ x: p.x, y: p.y, z: p.z });
+    }
+
+    agent.patrol = {
+        points: points,
+        index: 0,
+    };
+
+    Console.Log("[advanced] slot " + agent.slot + " patrol points: " + points.length);
+    return agent.patrol;
+}
+
+function distanceToPoint(agent, point) {
+    const a = agent.ent.GetAbsOrigin();
+    if (!a) return -1;
+    const dx = a.x - point.x;
+    const dy = a.y - point.y;
+    return Math.sqrt(dx * dx + dy * dy);
+}
+
+// ---- 守卫 --------------------------------------------------------------
+
+npcRegisterBehavior("guard", (agent, ctx) => {
+    // 记住岗哨位置（第一次调用时）
+    if (!agent.home) {
+        agent.home = agent.ent.GetAbsOrigin();
+        Console.Log("[advanced] slot " + agent.slot + " guarding its post");
+    }
+
+    const target = ctx.findNearestTarget(agent, 900);
+
+    // 没目标：回岗
+    if (!target) {
+        if (ctx.distanceTo(agent, agent.ent) >= 0) {
+            const d = distanceToPoint(agent, agent.home);
+            if (d > 120) {
+                ctx.moveToPoint(agent, agent.home);
+            } else {
+                ctx.idle(agent);
+            }
+        }
+        return;
+    }
+
+    // 目标离岗哨太远就放弃，回去守
+    if (distanceToPoint(agent, agent.home) > 500 && agent.state !== "ATTACK") {
+        ctx.moveToPoint(agent, agent.home);
+        return;
+    }
+
+    if (ctx.distanceTo(agent, target) <= agent.stats.attackRange) {
+        agent.state = "ATTACK";
+        ctx.attack(agent, target);
+        return;
+    }
+
+    ctx.chase(agent, target);
+    ctx.moveTo(agent, target);
+});
+
+// ---- 巡逻 --------------------------------------------------------------
+
+npcRegisterBehavior("patrol", (agent, ctx) => {
+    const patrol = loadPatrolPoints(agent);
+
+    if (patrol.points.length === 0) {
+        ctx.idle(agent);
+        return;
+    }
+
+    const point = patrol.points[patrol.index];
+    const d = distanceToPoint(agent, point);
+
+    // 到点就换下一个
+    if (d >= 0 && d < 80) {
+        patrol.index = (patrol.index + 1) % patrol.points.length;
+        return;
+    }
+
+    ctx.moveToPoint(agent, point);
+});
+
+// ---- 猎手：巡逻 + 追逐 + 回归 -------------------------------------------
+
+npcRegisterBehavior("hunter", (agent, ctx) => {
+    const patrol = loadPatrolPoints(agent);
+    const target = ctx.findNearestTarget(agent, 800);
+
+    // 有目标：追
+    if (target) {
+        if (!agent.wasHunting) {
+            agent.wasHunting = true;
+            Console.Log("[advanced] slot " + agent.slot + " found a target, hunting");
+        }
+
+        if (ctx.distanceTo(agent, target) <= agent.stats.attackRange) {
+            agent.state = "ATTACK";
+            ctx.attack(agent, target);
+            return;
+        }
+
+        ctx.chase(agent, target);
+        ctx.moveTo(agent, target);
+        return;
+    }
+
+    // 跟丢了
+    if (agent.wasHunting) {
+        agent.wasHunting = false;
+        Console.Log("[advanced] slot " + agent.slot + " lost the target, back to patrol");
+    }
+
+    // 没目标：继续巡逻
+    if (patrol.points.length === 0) {
+        ctx.idle(agent);
+        return;
+    }
+
+    const point = patrol.points[patrol.index];
+    const d = distanceToPoint(agent, point);
+    if (d >= 0 && d < 80) {
+        patrol.index = (patrol.index + 1) % patrol.points.length;
+        return;
+    }
+    ctx.moveToPoint(agent, point);
+});
+
+// ---- 装配 --------------------------------------------------------------
+
+npcSetup({
+    slots: 4,
+    debug: false,
+    slotsConfig: {
+        0: { behavior: "guard",  maxHealth: 200, speed: 80  },
+        1: { behavior: "patrol", maxHealth: 80,  speed: 120 },
+        2: { behavior: "hunter", maxHealth: 100, speed: 130 },
+        // slot 3 用默认的 aggressive 做对照
+    },
+});
+
+Instance.OnRoundStart(() => {
+    npcOnRoundStart();
+    Console.Log("[advanced] round start, behaviours: " + npcListBehaviors().join(","));
+});
+
+Instance.OnRoundEnd(() => npcOnRoundEnd());
+
+// ---- 期望输出 ----------------------------------------------------------
+//
+//   [npc] behavior registered: aggressive
+//   [npc] behavior registered: guard
+//   [npc] behavior registered: patrol
+//   [npc] behavior registered: hunter
+//   [npc] agents 4/4
+//   [advanced] round start, behaviours: aggressive,guard,patrol,hunter
+//   [advanced] slot 0 guarding its post
+//   [advanced] slot 1 patrol points: 0
+//   [advanced] slot 2 found a target, hunting
+//   [npc] attack slot 3 dmg 6 ...      ← slot 3 用默认行为

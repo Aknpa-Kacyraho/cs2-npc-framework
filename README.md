@@ -84,7 +84,7 @@ scripts/build.js          拼接 → dist/npc_core.vjs
 scripts/package.ps1       打包示例 addon → dist/basic_npc-v*.zip
 dist/npc_core.vjs         发布产物（单文件）
 docs/                     架构、验证、API、模型、伤害、限制、行为、安装
-examples/basic_npc/       最小可复现示例（一键构建）`n  examples/hello-npc/       你的第一个自定义 NPC（5 分钟）
+examples/basic_npc/       最小可复现示例（一键构建）`n  examples/hello-npc/       你的第一个自定义 NPC（5 分钟）`n  examples/advanced-npc/    守卫 / 巡逻 / 猎手 三种行为组合
 ```
 
 `cs_script` 没有模块加载器，所以**发布产物必须是单文件**。源码拆分只为维护。
