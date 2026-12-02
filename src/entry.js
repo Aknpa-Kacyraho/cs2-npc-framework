@@ -20,6 +20,52 @@ function npcApplyConfig(config) {
     if (anim) npcConfig.anim = Object.assign({}, NPC_DEFAULTS.anim, anim);
 }
 
+// 运行时可改的配置：用 npc_config 写进 workshop 存档，下次启动自动读回。
+// 存档是每个 addon 共享的一串字符，所以加前缀避免和别的脚本撞。
+const NPC_SAVE_PREFIX = "npc:";
+
+function npcLoadSavedConfig() {
+    let raw = "";
+    try {
+        raw = Instance.GetSaveData() || "";
+    } catch (e) {
+        return;
+    }
+    if (raw.indexOf(NPC_SAVE_PREFIX) !== 0) return;
+
+    try {
+        const saved = JSON.parse(raw.substring(NPC_SAVE_PREFIX.length));
+        if (saved && typeof saved === "object") {
+            npcApplyConfig(saved);
+            npcLog("loaded saved config from save data");
+        }
+    } catch (e) {
+        npcLog("saved config is not valid JSON, ignored");
+    }
+}
+
+function npcSaveConfig(json) {
+    let parsed;
+    try {
+        parsed = JSON.parse(json);
+    } catch (e) {
+        npcLog("npc_config: not valid JSON");
+        return false;
+    }
+    if (!parsed || typeof parsed !== "object") {
+        npcLog("npc_config: expected a JSON object");
+        return false;
+    }
+    try {
+        Instance.SetSaveData(NPC_SAVE_PREFIX + JSON.stringify(parsed));
+    } catch (e) {
+        npcLog("npc_config: save failed " + String(e));
+        return false;
+    }
+    npcLog("npc_config: saved, applies on next round start");
+    return true;
+}
+
 function npcInstall() {
     if (npcInstalled) {
         npcLog("install skipped (already installed)");
@@ -55,7 +101,8 @@ function npcInstall() {
 }
 
 function npcSetup(config) {
-    npcApplyConfig(config);
+    npcLoadSavedConfig();   // 存档里的配置先铺底
+    npcApplyConfig(config);   // 调用方传入的配置覆盖它
 
     const boot = npcBootstrap({
         prefix: npcConfig.namePrefix,

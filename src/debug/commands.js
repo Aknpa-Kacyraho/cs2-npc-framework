@@ -53,6 +53,22 @@ function npcRegisterCommands() {
         Console.Log("[npc] relinked " + ok + "/" + npcAgents.length);
     });
 
+    // npc_config {"speed":150,"maxHealth":200}
+    // 写入 workshop 存档，下次 npcSetup 自动读回；不写就沿用默认值。
+    Console.RegisterCheatCommand("npc_config", (args) => {
+        const text = String(args || "").trim();
+        if (text.length === 0) {
+            Console.Log('[npc] usage: npc_config {"speed":150,"maxHealth":200}');
+            return;
+        }
+        npcSaveConfig(text);
+    });
+
+    Console.RegisterCheatCommand("npc_config_clear", () => {
+        try { Instance.SetSaveData(""); } catch (e) { }
+        Console.Log("[npc] saved config cleared");
+    });
+
     Console.RegisterCheatCommand("npc_reset", () => {
         npcKillAll("command_reset");
         npcOnRoundStart();

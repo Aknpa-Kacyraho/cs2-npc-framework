@@ -50,6 +50,10 @@ for (const rel of ORDER) {
 
     let code = fs.readFileSync(abs, "utf8");
 
+    // 源码可能混有 CRLF / CR / LF，先统一成 LF，否则拼接后
+    // 单独一个 \r 不会换行，会把下一行一起变成注释内容。
+    code = code.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
     // Source files are plain scripts; drop anything module-shaped.
     code = code.replace(/^\s*import\s[^;]*;\s*$/gm, "");
     code = code.replace(/^\s*export\s*\{[^}]*\};\s*$/gm, "");
@@ -89,6 +93,17 @@ if (/^\s*export\s*\{/m.test(written)) fail("output still contains export");
 if (!written.includes("function npcSetup")) fail("output missing npcSetup");
 if (!written.includes("function npcThink")) fail("output missing npcThink");
 if (written.includes("Instance.GetTime(")) fail("output uses Instance.GetTime (does not exist)");
+
+// 语法检查：去掉运行时 import 后用 Function 解析。
+// 这一步能抓住"拼接后某行被注释吞掉"这类只在游戏里才暴露的问题。
+{
+    const checkable = written.replace(/^import .*$/gm, "");
+    try {
+        new Function(checkable);
+    } catch (e) {
+        fail("syntax error in output: " + e.message);
+    }
+}
 
 console.log("ok      " + path.relative(ROOT, OUT));
 console.log("files   " + ORDER.length);
