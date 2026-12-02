@@ -787,3 +787,55 @@ function weaponRunEffects(event, ctx) {
 
 测试里 4 个错误效果同时注册，最终 `errors=4`、伤害不变。
 如果将来要改成「非法值中止整条链」，必须升 API 版本。
+## 31. 模块故障注入（CD-08）
+
+不启动游戏，mock 运行时，分别让三个模块失败，确认失败被明确报告且互不影响。
+
+```powershell
+node tests/module_faults/test.js
+```
+
+```text
+ok   CD-08-A missing entities are reported, not thrown
+ok   CD-08-A errors name the missing entities
+ok   CD-08-A no slots were bound
+ok   CD-08-A API version check does not throw
+ok   CD-08-A future API is rejected, not thrown
+ok   CD-08-B effect without apply is rejected
+ok   CD-08-B effect with non-function apply is rejected
+ok   CD-08-B empty effect name is rejected
+ok   CD-08-B nothing was registered
+ok   CD-08-B rejection is logged with the module prefix
+ok   CD-08-C layout registration accepts a name
+ok   CD-08-C layout with no entity field is rejected
+ok   CD-08-C writing to a missing entity returns false
+ok   CD-08-C second write also returns false, no throw
+ok   CD-08-C missing layout is reported once, not every write
+ok   CD-08-C warning names the entity
+ok   CD-08-D all three API versions readable
+ok   CD-08-D NPC failure does not throw
+ok   CD-08-D weapon still usable after NPC failure
+ok   CD-08-D HUD still usable after both
+
+passed 20, failed 0
+```
+
+### 三条失败路径
+
+| 故障 | 表现 | 诊断 |
+|---|---|---|
+| NPC 实体缺失 | `npcBootstrap` 返回 `valid:false` | `errors: ["missing:nope_a", ...]` |
+| Weapon 注册非法 | `weaponRegisterEffect` 返回 `false` | 日志带 `[weapon]` 前缀 |
+| HUD 布局缺失 | 写入返回 `false`，不抛异常 | `layout entity not found: missing_entity`，只警告一次 |
+
+### 两条重要的隔离性质
+
+1. **失败不传播**：NPC 绑定失败后，Weapon 和 HUD 仍然可用（CD-08-D）。
+2. **失败不刷屏**：HUD 找不到布局只警告一次，后续写入静默返回 `false`。
+   否则一个缺失的布局会淹没所有其他日志。
+
+### 和「运行时降级」的区别
+
+初始化失败返回 `false` 并记日志，是**明确的失败**。
+模块不会假装成功然后再也不工作 —— 例如 HUD 写入失败每次都返回 `false`，
+调用方可以据此决定是否继续显示。
