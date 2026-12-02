@@ -1,5 +1,32 @@
 # Changelog
 
+## v1.4.1
+
+修复「从 Workshop 菜单启动时 NPC 不出现」。API 版本不变（仍是 1）。
+
+### 修复
+
+- **缺少 `cfg/maps/<mapname>.cfg`**：玩家从工坊菜单选中 addon 时，游戏执行的是
+  `exec maps/<mapname>.cfg`，而不是 `gamemode_custom_server.cfg`。没有这个文件，
+  addon 会被挂载但 `spawn_group_load` 从不执行，NPC 不出现。
+  实测补上后日志出现 `execing maps/de_dust2.cfg` → `agents 4/4` → `placed 4/4`。
+- **双加载**：命令行 `customgamemode` 启动会同时执行两个 cfg，若都写
+  `spawn_group_load` 会出现两套 NPC（`agents 4/4` 紧接着 `agents 0/4`）。
+  现在 `gamemode_custom_server.cfg` 只留 `sv_cheats`，加载交给 `cfg/maps/<map>.cfg`。
+
+### 变更
+
+- 三个示例的 `build.ps1` 都生成两个 cfg 文件
+- `docs/INSTALL.md` 第 4 节说明两个 cfg 的职责
+- `docs/VERIFIED.md` 第 23 节记录机制来源与实测日志
+
+### 依据
+
+[Source 2 Wiki: Addons over existing maps](https://source2.wiki/Basics/working-on-content/addons/addons-over-maps)：
+菜单选中工坊 item 会转成 `map <map> customgamemode=<id> nomapvalidation=true`，
+且地图加载时执行 `exec maps/<mapname>.cfg`。
+
+## v1.4.0
 ## v1.4.0
 
 兼容性验证版本。没有移动算法改动，API 版本仍是 1。
