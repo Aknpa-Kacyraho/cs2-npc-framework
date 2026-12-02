@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.3.1
+
+统计修复 + 移动可观测性。API 版本不变（仍是 1）。
+
+### 修复
+
+- `selected` 每 tick 都在累加：攻击时状态被设为 `ATTACK`，下一拍切回 `CHASE` 又被算成新交战。
+  现在每回合每个 agent 只记一次（实测 `sel=204` → `sel=4`）。
+
+### 新增
+
+- 回合结束输出 `MOVE_SUMMARY`：`stuck` / `recovered` / `near` / `mid` / `far` / `blockedMoves`
+- `stuck` 按与目标的距离分档（≤200 / ≤800 / >800）
+- `recovered` 统计卡住后又成功移动的次数
+- `blockedMoves` 与 `stuck` 分开统计
+- `docs/TEST-PLAN.md` 增加「移动数据采集」：静止目标测不出 stuck，要用 `targetBots: true` 追 BOT
+
+### 数据
+
+单回合（4 NPC 追 10 BOT，约 100 秒）：
+
+```text
+MOVE_SUMMARY stuck=33 recovered=29 near=12 mid=16 far=5 blockedMoves=0
+```
+
+88% 的卡住能自行恢复，`toGoal` 全在航点上限内，`blockedMoves=0`。
+结论：暂不引入 TraceLine 避障，也不调 `minSpacing`。
+
+## v1.3.0
 ## v1.3.0
 
 开发者接入与生态准备。这一版几乎没有新功能，全部围绕「陌生人能不能用起来」。
