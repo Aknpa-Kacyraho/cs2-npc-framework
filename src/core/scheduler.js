@@ -77,6 +77,7 @@ function npcOnTick(interval, fn) {
         next: Instance.GetGameTime(),
     };
     npcExternalTicks.push(entry);
+    npcLog("npcOnTick registered interval=" + entry.interval + " total=" + npcExternalTicks.length);
 
     return function () {
         const i = npcExternalTicks.indexOf(entry);

@@ -290,7 +290,7 @@ function hudVisibleForPlayer(layoutName, panel, playerSlot, visible) {
 //
 // 这是唯一入口。玩家是通过聊天命令、键盘还是地图触发器打开的，
 // HUD 核心不关心 —— 那三种入口最后都调这个。
-function hudOpen(layoutName, playerSlot, panel) {
+function hudOpen(layoutName, playerSlot, panel, options) {
     const layout = hudLayouts[layoutName];
     if (!layout) {
         hudLog("open: unknown layout '" + layoutName + "'");
@@ -300,18 +300,25 @@ function hudOpen(layoutName, playerSlot, panel) {
     const entity = hudResolveEntity(layout);
     if (!entity) return false;
 
+    // capture: false 用于通知类面板 —— 显示一会儿就消失，不抢鼠标。
+    const capture = !options || options.capture !== false;
+    const timeout = options && typeof options.timeout === "number" && options.timeout > 0
+        ? options.timeout
+        : (hudChatToggle && hudChatToggle.timeout
+            ? hudChatToggle.timeout
+            : hudConfig.openTimeout);
+
     const panelId = hudPanelId(layout, panel || "box");
-    const timeout = hudChatToggle && hudChatToggle.timeout
-        ? hudChatToggle.timeout
-        : hudConfig.openTimeout;
 
     try {
         // 全局先放出来：per-player 的 false 覆盖在实测里不够可靠，
         // 单机/单人菜单场景全局足够；多人隔离见 MODULE_CONTRACT 的限制说明。
         entity.SetHasClass(panelId, layout.hiddenClass, false);
         entity.SetHasClassForPlayer(playerSlot, panelId, layout.hiddenClass, false);
-        entity.SetInputCaptureEnabled(playerSlot, true);
-        hudLog("open " + layoutName + " slot " + playerSlot + " capture=" + entity.IsInputCaptureEnabled(playerSlot));
+        if (capture) entity.SetInputCaptureEnabled(playerSlot, true);
+        hudLog("open " + layoutName + " slot " + playerSlot +
+            " capture=" + (capture ? entity.IsInputCaptureEnabled(playerSlot) : "off") +
+            " timeout=" + timeout + "s");
     } catch (e) {
         hudLog("open " + layoutName + " slot " + playerSlot + " failed: " + String(e));
         return false;
@@ -320,9 +327,9 @@ function hudOpen(layoutName, playerSlot, panel) {
     if (!hudSessions[layoutName]) hudSessions[layoutName] = {};
     hudSessions[layoutName][playerSlot] = {
         panel: panel || "box",
+        capture: capture,
         until: Instance.GetGameTime() + timeout,
     };
-
 
     return true;
 }

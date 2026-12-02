@@ -215,6 +215,8 @@ npcOnTick(0.5, () => {
     refreshStatus();
 });
 
+
+
 Instance.OnActivate(() => {
     hudInstall();
     Console.Log("[arena] ready — api npc=" + npcGetApiVersion() +

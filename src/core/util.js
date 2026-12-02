@@ -30,6 +30,9 @@ let npcRuntime = NPC_RUNTIME.UNINITIALIZED;
 let npcThinkLast = 0;
 let npcInstalled = false;
 let npcMoveLogBudget = 10;
+
+// Mod 层的 tick 钩子（npcOnTick 注册），由 npcThink 每拍驱动。
+const npcExternalTicks = [];
 let npcAttackLogBudget = 12;
 let npcHitLogBudget = 12;
 

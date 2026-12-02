@@ -967,3 +967,64 @@ examples checked: 4, errors: 0, warnings: 2
 **这条检查的价值**：`basic_npc` 曾经「构建成功、addon 打包成功、文档有数据」，
 但 vmap 指向的脚本名和产物名不一致，游戏里根本没加载。
 BUILD CHECK PASS 不再被当成 RUNTIME VERIFIED。
+## 33. CD-03-A：NPC 死亡 → HUD 计数
+
+用 RCON 从外部执行 VScript cheat 命令，同一回合内连续击杀四个 NPC：
+
+```text
+[cs_script] [npc] death slot 0 (command)
+[cs_script] [npc] cleanup slot 0 (command)
+[cs_script] [arena] 1 npc down, survivors 3, kills 1
+[cs_script] [npc] death slot 1 (command)
+[cs_script] [arena] 1 npc down, survivors 2, kills 2
+[cs_script] [npc] death slot 2 (command)
+[cs_script] [arena] 1 npc down, survivors 1, kills 3
+[cs_script] [npc] death slot 3 (command)
+[cs_script] [arena] 1 npc down, survivors 0, kills 4
+```
+
+验证到的：
+
+| 项 | 结果 |
+|---|---|
+| NPC 死亡状态转换 | ✅ `death` → `cleanup` |
+| survivors 递减 | ✅ 4→3→2→1→0 |
+| 每次只减一（不重复扣减） | ✅ 每行 `1 npc down` |
+| kills 累加 | ✅ 1→2→3→4 |
+| HUD 更新链路 | ✅ 日志来自 `refreshStatus` |
+| 多个 tick 钩子互不覆盖 | ✅ `npcOnTick` 与 NPC 调度共存 |
+
+### 修复的两个 bug
+
+**1. `SetThink` 是单回调**
+
+```text
+NPC 的 scheduler 占了 Instance.SetThink
+Mod 层再注册一个 → 覆盖，静默
+```
+
+现在 Mod 用 `npcOnTick(interval, fn)`，挂在 NPC 调度器后面。
+
+**2. `npcExternalTicks` 定义在错误的文件**
+
+第一次实现时把 `const npcExternalTicks = []` 放进了 `state.js`，
+但 `state.js` 里根本没有那一行（替换没生效），运行时抛：
+
+```text
+Unhandled Promise Rejection
+ReferenceError: npcExternalTicks is not defined
+    at npcOnTick (...)
+```
+
+脚本在 `npcOnTick` 处就中断了，`OnActivate` 都没注册，所以日志里只有
+`[arena] ready`（来自更早的加载？）—— 不，是 `[npc] agents` 之后就没有 arena 了。
+
+修正后 `npcOnTick` 正常注册，钩子每 0.5 秒执行。
+
+### RCON 工具
+
+`scripts/rcon.ps1`：Source RCON 的最小实现（认证 + 执行命令 + 读响应）。
+用于从外部驱动 VScript 的 cheat 命令，不需要人工操作游戏。
+
+RCON 地址不是固定的：本机实测监听在 VPN 网卡（`10.123.45.164:27015`），
+`127.0.0.1` 连不上。
