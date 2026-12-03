@@ -15,11 +15,22 @@ MIT。
 
 ## 版本性质
 
-**v1.5.0 是实验版（Experimental / Playable），不是稳定版。**
+**v1.5.1 是实验版（Experimental / Playable），不是稳定版。**
 
-当前状态：**FEATURE COMPLETE · PLAYER ACCEPTANCE PENDING**
+当前状态：
 
-三个模块和六个示例都已完成，缺的是真人验收（见 [`docs/PLAYER_ACCEPTANCE.md`](docs/PLAYER_ACCEPTANCE.md)）。
+```text
+v1.5.1
+FEATURE COMPLETE
+AUTOMATED VALIDATION PASSED
+
+PLAYER ACCEPTANCE PENDING
+RELEASE GATE 1 BLOCKED
+WORKSHOP PUBLICATION HOLD
+```
+
+门 1 是三道真人验收，全部通过前工坊 item 保持下架。见
+[`docs/WORKFLOW.md`](docs/WORKFLOW.md) 和 [`docs/PLAYER_ACCEPTANCE.md`](docs/PLAYER_ACCEPTANCE.md)。
 
 | 已验证 | 未验证 |
 |---|---|
